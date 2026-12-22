@@ -22,7 +22,8 @@ function menu({ Menu, t, state, actions }) {
     group('view', [item('find', 'CmdOrCtrl+F'), role('reload'), role('forceReload'),
       role('zoomIn'), role('zoomOut'), role('resetZoom'), role('togglefullscreen', 'fullscreen'), languageMenu(t, state, actions.language)]),
     group('window', [role('minimize'), item('open')]),
-    group('help', [item('update'), ...mac ? [] : [role('about')]])
+    group('help', [item('documentation', 'F1'), item('helpAssistant', 'CmdOrCtrl+Shift+H'),
+      { type: 'separator' }, item('update'), ...mac ? [] : [role('about')]])
   ]
   if (mac) template.unshift({ label: t('appName'), submenu: [role('about'), role('hide'), quit] })
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))

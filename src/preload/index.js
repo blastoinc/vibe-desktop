@@ -9,6 +9,7 @@ function subscribe(channel, callback) {
 }
 
 const api = {
+  platform: 'desktop',
   onLocaleChanged: callback => subscribe('locale', callback),
   onThemeChanged: callback => subscribe('theme', callback),
   startOAuthFlow: (provider, transport) => ipcRenderer.invoke('oauth', provider, transport),
@@ -37,6 +38,12 @@ if (location.protocol === 'file:') Object.assign(api, {
 if (process.isMainFrame) contextBridge.exposeInMainWorld('blastoDesktop', api)
 
 if (process.isMainFrame && location.protocol === 'https:') {
+  subscribe('open-help', hash => {
+    if (hash !== '#help/docs' && hash !== '#help/assistant') return
+    if (location.hash === hash) {
+      window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL: location.href, newURL: location.href }))
+    } else location.hash = hash
+  })
   api.onLocaleChanged(language => {
     document.documentElement.lang = language
     window.dispatchEvent(new CustomEvent('blasto:locale-change', { detail: language }))

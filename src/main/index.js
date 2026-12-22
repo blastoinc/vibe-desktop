@@ -4,7 +4,7 @@ const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { preferences, workspace, trusted, guard } = require('./security')
 const { createStore, startup } = require('./store')
-const { register, resource, deepLink, views } = require('./deep-links')
+const { register, resource, deepLink, views, helpRoutes, sendHelp } = require('./deep-links')
 const { discover } = require('./discovery')
 const { folder } = require('./folder')
 const { notify } = require('./notifications')
@@ -83,6 +83,10 @@ function visit(route) {
   if (!win) return
   focus()
   if (!state().configured || state().recovery) return showShell('first')
+  if (sendHelp(active(), route)) {
+    pending = null
+    return
+  }
   const revision = ++generation
   mode = 'remote'
   refresh()
@@ -106,7 +110,7 @@ function receive(url) {
 
 const actions = {
   open: focus, quit: () => app.quit(), update: () => checkUpdates(true),
-  ...Object.fromEntries(Object.entries(views).map(([key, route]) => [key, () => visit(route)])),
+  ...Object.fromEntries(Object.entries({ ...views, ...helpRoutes }).map(([key, route]) => [key, () => visit(route)])),
   find: () => find.open(),
   back: () => { if (active()) win.webContents.navigationHistory.goBack() },
   forward: () => { if (active()) win.webContents.navigationHistory.goForward() },

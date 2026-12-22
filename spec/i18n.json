@@ -16,6 +16,7 @@
   },
   "surfaces": ["shell", "titles", "menus", "tray", "contextMenu", "downloads", "notifications", "updates", "OAuth/SSO callbacks", "find"],
   "languageTags": "BCP-47",
+  "helpMenuKeys": ["help", "documentation", "helpAssistant"],
   "catalog": "src/shared/locales/{language}.json",
   "placeholder": "{{name}}",
   "keyParity": true,

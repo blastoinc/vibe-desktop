@@ -25,8 +25,14 @@
   },
   "deepLinks": {
     "protocol": "blasto-vibe://",
-    "routes": ["project/<id>", "worksheet/<id>", "home", "projects", "ideas", "worksheets", "vcs", "shared", "context", "settings", "handoff?title=...&summary=..."],
+    "routes": ["project/<id>", "worksheet/<id>", "home", "projects", "ideas", "worksheets", "vcs", "shared", "context", "settings", "handoff?title=...&summary=...", "help/docs", "help/assistant"],
     "invariant": "Resolve only to validated relative paths on the configured workspace."
+  },
+  "help": {
+    "platform": "desktop",
+    "documentation": {"hash": "#help/docs", "accelerator": "F1"},
+    "helpAssistant": {"hash": "#help/assistant", "accelerator": "CmdOrCtrl+Shift+H"},
+    "invariant": "Change only the active workspace fragment or load the configured workspace root with that fragment. Keep recovery local."
   },
   "updates": {
     "provider": "github",

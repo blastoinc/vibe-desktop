@@ -21,6 +21,8 @@ Back and forward use the bracket keys with Command or Ctrl. Find uses Command or
 
 ## Workspace integration contract
 
+- `window.blastoDesktop.platform` is `desktop`. Handle `#help/docs` and `#help/assistant` on initial load and on `hashchange`. The native Help menu and deep links preserve the active workspace path and query. Choosing the same destination again dispatches another `hashchange` so a dismissed panel can reopen. The workspace supplies the frozen documentation and the Help Assistant powered by Blasto Core.
+
 - Chat streaming uses HTTPS event streams. Voice uses `voice_ws` with microphone approval. Workspace WebSocket handshakes and SSE requests pass through the session header hook. Use WSS on HTTPS pages because Chromium can block insecure WS as mixed content. Desktop keeps web security enabled.
 - Project assets (`project_assets`) use standard file inputs. Downloads use a sanitized suggested name in the native save dialog. Progress and completion notifications use the current desktop language. Click a completed download to reveal its saved path.
 - Password login, TOTP, WebAuthn and passkeys run in the workspace at `/api/auth/login` and `/api/auth/verify`. Passkeys depend on the platform authenticator and the workspace relying party.

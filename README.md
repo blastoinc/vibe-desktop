@@ -10,12 +10,16 @@ The first launch suggests https://vibe.blasto.dev. For a self-hosted workspace, 
 | --- | --- | --- |
 | Quick launcher | ⌘ K | Ctrl K |
 | Idea Generator | ⌘ Shift I | Ctrl Shift I |
+| Documentation | F1 | F1 |
+| Help Assistant | ⌘ Shift H | Ctrl Shift H |
 | Desktop workspace settings | ⌘ , | Ctrl , |
 | Quit | ⌘ Q | Ctrl Q |
 
 Use the launcher to enter a project or worksheet ID, reopen a recent project, or select a recent workspace and connect. Switching servers clears recent project IDs. Closing the window keeps the app in the tray. Use Quit to stop it. Change appearance in desktop settings and language there or in the tray.
 
 ## Integrations
+
+The Help menu opens the documentation frozen with your Blasto Vibe release or the Help Assistant powered by Blasto Core. Both open inside the workspace. You can also use `blasto-vibe://help/docs` and `blasto-vibe://help/assistant`.
 
 The OS dispatches `blasto-vibe://project/demo`, `blasto-vibe://worksheet/demo`, `blasto-vibe://ideas` and `blasto-vibe://settings` to the active workspace. The settings link opens the web settings page. IDs accept 1–128 ASCII letters, digits, underscores or hyphens.
 

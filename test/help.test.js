@@ -1,0 +1,78 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { EventEmitter } = require('node:events')
+const { readFileSync } = require('node:fs')
+const { runInNewContext } = require('node:vm')
+const { menu } = require('../src/main/menu')
+const { deepLink, helpRoutes, sendHelp } = require('../src/main/deep-links')
+const { translator } = require('../src/shared/i18n')
+const spec = require('../spec/service.json')
+
+test('Help menu labels, accelerators and destinations in both languages', () => {
+  for (const [language, label, docs, assistant] of [
+    ['en', 'Help', 'Documentation', 'Help Assistant'],
+    ['es', 'Ayuda', 'Documentación', 'Asistente de ayuda']
+  ]) {
+    let template
+    const Menu = { buildFromTemplate: value => value, setApplicationMenu: value => { template = value } }
+    const visited = []
+    const actions = Object.fromEntries(Object.entries(helpRoutes).map(([key, route]) => [key, () => visited.push(route)]))
+    const t = translator(language)
+    menu({ Menu, t, actions, state: { language } })
+    const { submenu } = template.find(item => item.label === label)
+    for (const [name, shortcut] of [[docs, 'F1'], [assistant, 'CmdOrCtrl+Shift+H']]) {
+      const item = submenu.find(entry => entry.label === name)
+      assert.equal(item.accelerator, shortcut)
+      item.click()
+    }
+    assert.deepEqual(visited, ['/#help/docs', '/#help/assistant'])
+    assert.ok(submenu.some(item => item.label === t('update')))
+  }
+})
+
+test('only exact Help links reach the active workspace preload', () => {
+  const location = new URL('https://team.example:8443/projects/demo?tab=code#old')
+  const ipcRenderer = new EventEmitter()
+  const events = []
+  let api
+  const contextBridge = { exposeInMainWorld(name, value) {
+    assert.equal(name, 'blastoDesktop')
+    api = value
+  } }
+  runInNewContext(readFileSync('src/preload/index.js', 'utf8'), {
+    require: () => ({ contextBridge, ipcRenderer }), process: { isMainFrame: true }, location,
+    HashChangeEvent: class { constructor(type) { this.type = type } },
+    window: { dispatchEvent: event => events.push(event.type) }
+  })
+  assert.equal(api.platform, 'desktop')
+  const contents = {
+    isLoadingMainFrame: () => false,
+    send: (channel, hash) => ipcRenderer.emit(channel, {}, hash)
+  }
+  for (const [path, key] of [['help/docs', 'documentation'], ['help/assistant', 'helpAssistant']]) {
+    assert.ok(spec.deepLinks.routes.includes(path))
+    const route = deepLink('blasto-vibe://' + path)
+    assert.equal(route, '/#' + path)
+    assert.equal(route, helpRoutes[key])
+    assert.equal(route.slice(1), spec.help[key].hash)
+    assert.equal(sendHelp(undefined, route), false)
+    assert.equal(sendHelp({ isLoadingMainFrame: () => true }, route), false)
+    assert.equal(sendHelp(contents, route), true)
+    assert.equal(location.href, 'https://team.example:8443/projects/demo?tab=code#' + path)
+  }
+  sendHelp(contents, helpRoutes.helpAssistant)
+  assert.deepEqual(events, ['hashchange'])
+  for (const path of ['help', 'help/', 'help/other', 'help/docs/', 'help/docs?x', 'help/assistant#x', 'help/%64ocs']) {
+    assert.equal(deepLink('blasto-vibe://' + path), null)
+  }
+  assert.equal(sendHelp(contents, '/#help/other'), false)
+  ipcRenderer.emit('open-help', {}, '#help/other')
+  assert.equal(location.hash, '#help/assistant')
+})
+
+test('desktop Help has no external documentation links', () => {
+  for (const file of ['main/menu.js', 'main/index.js', 'main/deep-links.js', 'preload/index.js',
+    'shared/locales/en.json', 'shared/locales/es.json', 'renderer/shell.html', 'renderer/shell.js']) {
+    assert.doesNotMatch(readFileSync('src/' + file, 'utf8'), /blasto\.dev\/docs/i, file)
+  }
+})
