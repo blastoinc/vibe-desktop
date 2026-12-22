@@ -26,6 +26,41 @@ test('catalogs match the language contract and preserve placeholders', () => {
   assert.match(translator('es')('health', { count: 5, time: '12:40' }), /5 .*12:40/)
 })
 
+test('Spanish copy uses formal usted and reserves em dashes for empty values', () => {
+  const markers = [
+    'tú|tus?|ti|contigo|tuy[oa]s?|te',
+    'puedes|quieres|tienes|decides|necesitas|debes|sabes|haces|eliges|cambias|cambiáis|suscribes|solicitaste',
+    'digas|puedas|quieras|tengas|hagas|necesites|inténtalo|pruébalo|conéctate|haz|pon'
+  ].join('|')
+  const informal = new RegExp(String.raw`(?<![\p{L}\p{N}_])(?:${markers})(?![\p{L}\p{N}_])`, 'iu')
+  // Check clause openings so third-person statements like "Blasto Vibe usa …" stay valid.
+  const commands = [
+    'empieza|crea|elige|configura|contacta|instala|abre|selecciona|escribe|revisa|guarda|pulsa|usa|vuelve',
+    'lee|descubre|conoce|conecta|activa|cambia|añade|agrega|envía|ejecuta|conserva|toma|observa|espera',
+    'termina|ahorra|inicia|comprueba|introduce|restablece|continúa',
+    // Require an object to distinguish commands from labels like "Descarga interrumpida".
+    String.raw`(?:prueba|descarga|consulta)\s+(?:el|la|los|las|un|una|este|esta|su|sus|Blasto)`
+  ].join('|')
+  const command = new RegExp(String.raw`(?:^|[.!?…:·¡¿,;])\s*(?:${commands})(?![\p{L}\p{N}_])`, 'iu')
+
+  function check(source, value) {
+    const copy = value.normalize().trim()
+    for (const pattern of [informal, command]) {
+      assert.doesNotMatch(copy, pattern, `${source} should use usted: ${value}`)
+    }
+    if (!/^(?:(?:\{\w+\}|\{\{\w+\}\})\s*·\s*)?—$/u.test(copy)) {
+      assert.doesNotMatch(copy, /—/u, `${source} contains an em dash: ${value}`)
+    }
+  }
+
+  for (const [key, value] of Object.entries(catalogs.es)) check(`es.${key}`, value)
+  for (const name of fs.readdirSync('build/es.lproj')) {
+    if (!name.endsWith('.strings')) continue
+    const file = path.join('build/es.lproj', name)
+    for (const [, value] of read(file).matchAll(/=\s*"((?:[^"\\]|\\.)*)"\s*;/g)) check(file, value)
+  }
+})
+
 test('BCP-47 precedence and localized date and time', () => {
   assert.equal(negotiate('es', ['en-US']), 'es')
   assert.equal(negotiate('auto', ['bad_tag', 'fr', 'es-MX', 'en-US']), 'es')
