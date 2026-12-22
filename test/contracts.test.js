@@ -14,8 +14,13 @@ test('catalogs match the language contract and preserve placeholders', () => {
   assert.deepEqual(Object.keys(catalogs.es).sort(), keys)
   const placeholders = value => (value.match(/{{\w+}}/g) || []).sort()
   for (const key of keys) {
+    assert.equal(typeof catalogs.en[key], 'string', key)
+    assert.equal(typeof catalogs.es[key], 'string', key)
     assert.ok(catalogs.en[key].trim() && catalogs.es[key].trim(), key)
     assert.deepEqual(placeholders(catalogs.en[key]), placeholders(catalogs.es[key]), key)
+  }
+  for (const lang of Object.keys(catalogs)) {
+    assert.ok(read('build/' + lang + '.lproj/InfoPlist.strings').includes(catalogs[lang].microphoneUsage))
   }
   for (const [, key] of read('src/renderer/shell.html').matchAll(/data-text="(\w+)"/g)) assert.ok(keys.includes(key), key)
   assert.match(translator('es')('health', { count: 5, time: '12:40' }), /5 .*12:40/)
@@ -79,4 +84,8 @@ test('repository branding hygiene', () => {
     }
   }
   scan('.')
+})
+
+test('all repository JavaScript parses', () => {
+  require('../scripts/check-syntax')
 })

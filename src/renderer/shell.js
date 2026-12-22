@@ -29,7 +29,7 @@ function render(data) {
   element('language').value = data.preference
   element('theme').value = data.theme
   element('title').textContent = messages[data.mode]
-  element('intro').textContent = data.mode === 'first' ? messages.intro : data.mode === 'offline' ? messages.failed : ''
+  element('intro').textContent = data.mode === 'first' ? messages.intro + " " + messages.signIn : data.mode === 'offline' ? messages.failed : ''
   element('safe').hidden = data.mode !== 'safe'
   element('setup').hidden = data.mode === 'safe'
   element('launch').hidden = data.mode !== 'launcher'
@@ -65,3 +65,5 @@ api.state().then(data => {
   render(data)
   element(data.mode === 'launcher' ? 'identifier' : data.mode === 'safe' ? 'reset' : 'workspace').focus()
 })
+
+api.onLocaleChanged(() => api.state().then(render))

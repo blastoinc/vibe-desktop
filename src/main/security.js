@@ -30,26 +30,36 @@ function external(value) {
   return null
 }
 
-function guard(contents, origin, shellURL, open, route) {
+function guard(contents, origin, shellURL, open, route, signIn = () => false) {
   function outside(value) {
     if (value.startsWith('blasto-vibe://')) return route(value)
     const href = external(value)
     if (href) open(href).catch(() => {})
   }
-  function navigate(event, value = event.url) {
+  function navigate(event, details) {
+    const value = typeof details === 'string' ? details : details?.url ?? event.url
+    if (signIn(value)) return event.preventDefault()
     if (!trusted(value, origin(), shellURL)) {
       event.preventDefault()
       if (typeof value === 'string') outside(value)
     }
   }
   contents.on('will-navigate', navigate)
-  contents.on('will-redirect', (event, value = event.url) => {
+  contents.on('will-frame-navigate', (event, details) => {
+    const frame = details?.url ? details : event
+    if (frame.isMainFrame === false && frame.url !== 'about:blank' && !trusted(frame.url, origin())) {
+      event.preventDefault()
+    }
+  })
+  contents.on('will-redirect', (event, details) => {
+    const value = typeof details === 'string' ? details : details?.url ?? event.url
     if (!trusted(value, origin(), shellURL)) event.preventDefault()
   })
   contents.setWindowOpenHandler(({ url }) => {
+    if (signIn(url)) return { action: 'deny' }
     if (trusted(url, origin(), shellURL)) contents.loadURL(url).catch(() => {})
     else outside(url)
     return { action: 'deny' }
   })
 }
-module.exports = { preferences, workspace, trusted, external, guard }
+module.exports = { parse, preferences, workspace, trusted, external, guard }

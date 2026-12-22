@@ -4,17 +4,24 @@ const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { preferences, workspace, trusted, guard } = require('./security')
 const { createStore, startup } = require('./store')
-const { register, resource, deepLink } = require('./deep-links')
+const { register, resource, deepLink, views } = require('./deep-links')
 const { discover } = require('./discovery')
 const { folder } = require('./folder')
 const { notify } = require('./notifications')
 const { menu } = require('./menu')
 const { createTray } = require('./tray')
 const { updates } = require('./updater')
-const { catalogs, negotiate, translator, dateTime } = require('../shared/i18n')
+const { catalogs, translator, dateTime } = require('../shared/i18n')
+
+const { systemLanguage, acceptLanguage, syncHeaders, themePayload } = require('./sync')
+const { authentication, parseAuthCallback } = require('./auth')
+const { downloads } = require('./downloads')
+const { contextMenu } = require('./context-menu')
+const { finder } = require('./find')
 
 const shellURL = pathToFileURL(path.join(__dirname, '../renderer/shell.html')).href
 const asset = name => path.join(__dirname, '../../assets', name)
+let auth, find, initialToken
 let win, store, tray, checkUpdates, language, t, pending
 let mode = 'first', quitting = false, generation = 0, stableTimer
 const state = () => store.get()
@@ -28,16 +35,42 @@ function focus() {
   win.focus()
 }
 
+function active() {
+  if (!win || win.isDestroyed() || mode !== 'remote' || state().recovery || !state().configured) return
+  const contents = win.webContents
+  if (trusted(contents.getURL(), origin())) return contents
+}
+
+async function confirm(key) {
+  const { response } = await dialog.showMessageBox(win, {
+    message: t(key, { host: new URL(origin()).host }), buttons: [t('allow'), t('cancel')],
+    defaultId: 1, cancelId: 1
+  })
+  return response === 0
+}
+
+function syncWindow() {
+  win.setTitle(t('title', { screen: t(mode === 'remote' ? 'online' : mode) }))
+  find.refresh()
+  if ((mode !== 'remote' && local()) || active()) {
+    win.webContents.send('locale', language)
+    win.webContents.send('theme', themePayload(nativeTheme))
+  }
+}
+
 function refresh() {
   const data = state()
-  language = negotiate(data.language, app.getPreferredSystemLanguages())
+  language = systemLanguage(app, data.language)
   t = translator(language)
   nativeTheme.themeSource = data.theme
+  syncWindow()
   menu({ Menu: electron.Menu, t, actions, state: data })
   tray(t, data, mode === 'remote' ? 'online' : mode === 'offline' ? 'offline' : data.recovery ? 'safe' : 'local')
 }
 
 function showShell(next) {
+  auth.cancel()
+  initialToken = null
   generation++
   mode = state().recovery ? 'safe' : next
   refresh()
@@ -61,19 +94,27 @@ function visit(route) {
 }
 
 function receive(url) {
+  const data = parseAuthCallback(url)
+  if (data) {
+    if (!win && data.token && !data.state) initialToken = data
+    else if (active()) auth.receive(data)
+    return
+  }
   const route = deepLink(url)
   if (route) visit(route)
 }
 
 const actions = {
   open: focus, quit: () => app.quit(), update: () => checkUpdates(true),
-  ideas: () => visit('/ideas'),
+  ...Object.fromEntries(Object.entries(views).map(([key, route]) => [key, () => visit(route)])),
+  find: () => find.open(),
+  back: () => { if (active()) win.webContents.navigationHistory.goBack() },
+  forward: () => { if (active()) win.webContents.navigationHistory.goForward() },
   launcher: () => showShell(state().configured ? 'launcher' : 'first'),
   settings: () => showShell('settings'),
   language: language => {
     store.save({ language })
     refresh()
-    if (local()) win.reload()
   }
 }
 
@@ -86,15 +127,18 @@ function bridges() {
           (!shellOnly && (state().recovery || !state().configured || mode !== 'remote'))) {
         throw new Error('Unauthorized')
       }
+      if (args.length !== callback.length) throw new Error('Invalid arguments')
       return callback(...args)
     })
   }
+  handle('oauth', false, (provider, transport) => auth.start(provider, transport))
+  handle('auth-ready', false, () => auth.listen(win.webContents.mainFrame))
   handle('folder', false, () => folder(dialog, win, t('folder')))
   handle('notify', false, (body, link) => {
     const source = origin()
     return notify(Notification, t, body, link, route => {
       if (source === origin()) visit(route)
-    })
+    }, dateTime(language, Date.now()))
   })
   function model() {
     const { workspace, theme, language: preference, recentWorkspaces, projects } = state()
@@ -102,7 +146,8 @@ function bridges() {
   }
   handle('state', true, model)
   handle('preference', true, (key, value) => {
-    if (['theme', 'language'].includes(key) && typeof value === 'string') store.save({ [key]: value })
+    if ((key === 'theme' && ['system', 'light', 'dark'].includes(value)) ||
+        (key === 'language' && ['auto', 'en', 'es'].includes(value))) store.save({ [key]: value })
     refresh()
     return model()
   })
@@ -120,9 +165,9 @@ function bridges() {
   })
   handle('probe', true, async (input, connect) => {
     const target = workspace(input)
-    if (!target || state().recovery) return t('invalid')
+    if (!target || typeof connect !== 'boolean' || state().recovery) return t('invalid')
     const revision = ++generation
-    const result = await discover(target)
+    const result = await discover(target, fetch, { 'Accept-Language': acceptLanguage(language) })
     if (generation !== revision || !local()) return ''
     if (!result.online) return t('failed')
     if (connect === true) {
@@ -148,6 +193,21 @@ function start() {
   if (app.isPackaged) app.setAsDefaultProtocolClient('blasto-vibe')
   session.defaultSession.setPermissionRequestHandler((_, __, callback) => callback(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
+  const partition = 'persist:blasto-vibe'
+  const persistent = session.fromPartition(partition)
+  syncHeaders(persistent, origin, () => language)
+  persistent.setPermissionCheckHandler((contents, permission, source, details) =>
+    !!contents && contents === active() && permission === 'media' && source === origin() &&
+    details.mediaType === 'audio')
+  persistent.setPermissionRequestHandler((contents, permission, reply, details) => {
+    if (!contents || contents !== active() || permission !== 'media' || !details.isMainFrame ||
+        !trusted(details.requestingUrl, origin()) || details.mediaTypes?.length !== 1 ||
+        details.mediaTypes[0] !== 'audio') return reply(false)
+    const frame = contents.mainFrame
+    confirm('microphone').then(ok => reply(ok && contents === active() && frame === contents.mainFrame),
+      () => reply(false))
+  })
+  downloads(persistent, electron, contents => !!contents && contents === active(), () => language)
   const bounds = state().bounds
   const restored = bounds && screen.getAllDisplays().some(({ workArea: a }) =>
     bounds.x >= a.x && bounds.y >= a.y && bounds.x < a.x + a.width - 80 && bounds.y < a.y + a.height - 40)
@@ -155,22 +215,55 @@ function start() {
   win = new BrowserWindow({
     width, height, x, y, minWidth: 720, minHeight: 540, icon: asset('icon-256.png'),
     backgroundColor: '#f7f6f2',
-    webPreferences: { ...preferences, preload: path.join(__dirname, '../preload/index.js') }
+    webPreferences: { ...preferences, partition, preload: path.join(__dirname, '../preload/index.js') }
   })
   const contents = win.webContents
-  guard(contents, origin, shellURL, url => shell.openExternal(url), receive)
+  find = finder(electron, win, () => catalogs[language])
+  auth = authentication({ origin, active, language: () => language, confirm, focus,
+    open: url => shell.openExternal(url) })
+  win.on('page-title-updated', event => event.preventDefault())
+  contents.on('did-start-navigation', (event, details, inPlace, main) => {
+    const frame = details?.url ? details : event
+    if ((frame.isMainFrame ?? main) && !(frame.isSameDocument ?? inPlace)) auth.listen(null)
+  })
+  contents.on('did-finish-load', () => {
+    syncWindow()
+    if (initialToken && active()) {
+      auth.receive(initialToken)
+      initialToken = null
+    }
+  })
+  contents.on('context-menu', (_, params) => {
+    if (!local() && !active()) return
+    electron.Menu.buildFromTemplate(contextMenu(t, contents, params, electron.clipboard)).popup({ window: win })
+  })
+  nativeTheme.on('updated', () => {
+    if (!win.isDestroyed() && (local() || active())) contents.send('theme', themePayload(nativeTheme))
+  })
+  guard(contents, origin, shellURL, url => shell.openExternal(url), receive, url => {
+    if (!active()) return false
+    for (const provider of ['github', 'cloudflare']) {
+      if (url === origin() + '/api/auth/' + provider) {
+        auth.start(provider)
+        return true
+      }
+    }
+    return false
+  })
   bridges()
   tray = createTray(electron, asset('tray-icon.png'), actions)
   const { autoUpdater } = require('electron-updater')
   autoUpdater.on('before-quit-for-update', () => { quitting = true })
   checkUpdates = updates(autoUpdater, dialog, key => t(key),
-    () => app.isPackaged && !state().recovery && (process.platform !== 'linux' || !!process.env.APPIMAGE))
+    () => app.isPackaged && !state().recovery && (process.platform !== 'linux' || !!process.env.APPIMAGE),
+    () => t('checked', { time: dateTime(language, Date.now()) }))
   win.on('close', event => {
     store.save({ bounds: win.getNormalBounds() })
     if (!quitting) { event.preventDefault(); win.hide() }
   })
   app.on('before-quit', () => {
     quitting = true
+    auth.cancel()
     clearTimeout(stableTimer)
     store.save({ started: null, crashes: [] })
   })
@@ -181,9 +274,10 @@ function start() {
   }
   contents.on('did-navigate', remember)
   contents.on('did-navigate', (_, url) => {
-    if (url === shellURL) contents.navigationHistory.clear()
+    const history = contents.navigationHistory
+    if (url === shellURL || history.getAllEntries()[0]?.url === shellURL) history.clear()
   })
-  contents.on('did-navigate-in-page', remember)
+  contents.on('did-navigate-in-page', (event, url, main) => { if (main) remember(event, url) })
   contents.on('did-fail-load', (_, code, message, url, main) => {
     if (main && code !== -3 && mode === 'remote' && trusted(url, origin(), shellURL)) showShell('offline')
   })

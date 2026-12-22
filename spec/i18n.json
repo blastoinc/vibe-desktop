@@ -7,7 +7,14 @@
   "supportedLanguages": ["en", "es"],
   "locales": {"en": "en-US", "es": "es-ES"},
   "preferences": ["auto", "en", "es"],
-  "negotiation": ["savedPreference", "systemLocales", "en"],
+  "negotiation": ["savedPreference", "app.getPreferredSystemLanguages()", "app.getLocale()", "en"],
+  "workspaceSync": {
+    "partition": "persist:blasto-vibe",
+    "Accept-Language": {"en": "en-US,en;q=0.9", "es": "es-ES,es;q=0.9"},
+    "bridge": "blastoDesktop.onLocaleChanged",
+    "event": "blasto:locale-change"
+  },
+  "surfaces": ["shell", "titles", "menus", "tray", "contextMenu", "downloads", "notifications", "updates", "OAuth/SSO callbacks", "find"],
   "languageTags": "BCP-47",
   "catalog": "src/shared/locales/{language}.json",
   "placeholder": "{{name}}",

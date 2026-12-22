@@ -1,12 +1,12 @@
 const { workspace } = require('./security')
-const capabilities = ['workspace', 'vcs', 'ideas', 'planning', 'context'].map(name => 'vibe.' + name + '.v1')
+const capabilities = ['workspace', 'vcs', 'ideas', 'planning', 'context', 'collaboration'].map(name => 'vibe.' + name + '.v1')
 
-async function discover(origin, request = fetch) {
+async function discover(origin, request = fetch, headers = {}) {
   if (!workspace(origin)) throw new TypeError('Invalid origin')
   async function probe(endpoint) {
     try {
       const response = await request(workspace(origin) + '/api/' + endpoint, {
-        signal: AbortSignal.timeout(6000), redirect: 'error', credentials: 'omit'
+        headers, signal: AbortSignal.timeout(6000), redirect: 'error', credentials: 'omit'
       })
       if (!response.ok) return null
       const data = await response.json()

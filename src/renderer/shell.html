@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Blasto Vibe Desktop</title>
+  <title data-text="appName"></title>
   <link rel="stylesheet" href="shell.css">
   <script defer src="shell.js"></script>
 </head>
 <body hidden>
   <header>
     <img src="../../assets/icon-256.png" alt="" width="36" height="36">
-    <strong>Blasto Vibe Desktop</strong>
+    <strong data-text="appName"></strong>
     <select id="language">
       <option value="auto" data-text="auto"></option>
-      <option value="en">EN</option><option value="es">ES</option>
+      <option value="en" data-text="en"></option><option value="es" data-text="es"></option>
     </select>
     <select id="theme">
       <option value="system" data-text="system"></option>
@@ -31,7 +31,7 @@
       <button id="reset" data-text="reset"></button>
     </aside>
     <section id="launch">
-      <form id="jump">
+      <form id="jump" novalidate>
         <label for="identifier" data-text="identifier"></label>
         <div class="row">
           <select id="kind">
@@ -45,7 +45,7 @@
       <div id="projects"></div>
     </section>
     <section id="setup">
-      <form id="server">
+      <form id="server" novalidate>
         <label for="workspace" data-text="workspace"></label>
         <input id="workspace" type="url" required placeholder="https://vibe.blasto.dev" autocomplete="off">
         <div class="row">

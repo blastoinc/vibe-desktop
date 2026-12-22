@@ -1,6 +1,6 @@
-function updates(updater, dialog, translate, enabled) {
+function updates(updater, dialog, translate, enabled, checked) {
   let manual = false
-  const message = key => dialog.showMessageBox({ message: translate(key) })
+  const message = key => dialog.showMessageBox({ message: translate(key), detail: checked?.(), buttons: [translate('ok')] })
   updater.autoInstallOnAppQuit = false
   updater.allowDowngrade = false
   updater.allowPrerelease = false
@@ -15,7 +15,7 @@ function updates(updater, dialog, translate, enabled) {
   updater.on('update-downloaded', async () => {
     if (!enabled()) return
     const { response } = await dialog.showMessageBox({
-      message: translate('ready'), buttons: ['restart', 'later'].map(k => translate(k)), cancelId: 1
+      message: translate('ready'), detail: checked?.(), buttons: ['restart', 'later'].map(k => translate(k)), cancelId: 1
     })
     if (!response && enabled()) updater.quitAndInstall()
   })

@@ -5,7 +5,7 @@ function createTray({ Tray, Menu, nativeImage }, path, actions) {
   tray.on('click', actions.open)
   return (t, state, status) => {
     const label = new URL(state.workspace).host + ' · ' + t(status)
-    tray.setToolTip('Blasto Vibe Desktop · ' + label)
+    tray.setToolTip(t('appName') + ' · ' + label)
     const item = name => ({ label: t(name), click: actions[name] })
     tray.setContextMenu(Menu.buildFromTemplate([
       { label, enabled: false }, item('open'), item('launcher'), item('ideas'), item('settings'),

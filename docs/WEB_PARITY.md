@@ -1,0 +1,34 @@
+# Blasto Vibe web and desktop integration
+
+The configured HTTPS workspace serves the web UI and APIs. Desktop loads those routes in one sandboxed window using `persist:blasto-vibe`. Cookies with a persistent expiry and origin storage survive restarts. Server expiry and sign-out still apply. Desktop recovery stays local.
+
+## Navigate menu
+
+Use Command on macOS or Ctrl on Windows and Linux, plus the digit shown. Prefix the link column with `blasto-vibe://`.
+
+| Key | Link | Web route | Capability and desktop support |
+| --- | --- | --- | --- |
+| 1 | home | `/` | Chat, code and voice in `vibe.workspace.v1`. Native editing, spellcheck, find and audio consent |
+| 2 | projects | `/projects` | Recent project IDs, `project/<id>` links and the repository picker |
+| 3 | ideas | `/ideas` | Idea Generator, `vibe.ideas.v1`, tray, Pulse handoff and Shift+I with Command or Ctrl |
+| 4 | worksheets | `/worksheets` | Planning Worksheets, `vibe.planning.v1` and `worksheet/<id>` links |
+| 5 | vcs | `/vcs` | Source control through `vibe.vcs.v1`. The server owns Git operations |
+| 6 | shared | `/shared` | Shared projects and collaboration through `vibe.collaboration.v1` |
+| 7 | context | `/context` | Learned context through `vibe.context.v1` |
+| 8 | settings | `/settings` | Web settings. Command or Ctrl plus comma opens desktop preferences |
+
+Back and forward use the bracket keys with Command or Ctrl. Find uses Command or Ctrl plus F. View also includes reload, force reload, zoom and fullscreen.
+
+## Workspace integration contract
+
+- Chat streaming uses HTTPS event streams. Voice uses `voice_ws` with microphone approval. Workspace WebSocket handshakes and SSE requests pass through the session header hook. Use WSS on HTTPS pages because Chromium can block insecure WS as mixed content. Desktop keeps web security enabled.
+- Project assets (`project_assets`) use standard file inputs. Downloads use a sanitized suggested name in the native save dialog. Progress and completion notifications use the current desktop language. Click a completed download to reveal its saved path.
+- Password login, TOTP, WebAuthn and passkeys run in the workspace at `/api/auth/login` and `/api/auth/verify`. Passkeys depend on the platform authenticator and the workspace relying party.
+- Register `window.blastoDesktop.onAuthCallback(handler)` before calling `startOAuthFlow('github' | 'cloudflare', 'loopback' | 'protocol')` on the same bridge. The default is loopback. Direct navigation to the bare provider endpoint also starts loopback sign-in. The system browser opens `/api/auth/github` or `/api/auth/cloudflare` with `redirect_uri` and random `state`. The server must support those parameters and return the state with a code or token. The workspace handler must redeem the result and establish its own session.
+- The loopback listener binds only to `127.0.0.1` on an ephemeral port for up to three minutes. The protocol alternative uses `blasto-vibe://auth/callback`. Codes require a matching live flow. Token-only protocol links require explicit confirmation of the workspace host. Prefer short-lived codes since operating systems may log protocol URLs. Desktop keeps pending credentials in memory for up to one minute and sends them only to the active workspace main frame.
+- Desktop negotiates English or Spanish and sets `Accept-Language` on workspace requests. Listen to `onLocaleChanged` or the window event `blasto:locale-change` for `en` or `es`. The preload also updates the document language. Apply the selected catalog in the web app without discarding open drafts.
+- `onThemeChanged` and `blasto:theme-change` supply `{ source, dark }` with the selected preference and effective appearance. Bridge subscriptions return unsubscribe functions.
+
+## Verification scope
+
+The route and API mappings follow the supplied web contract. Integration verification requires a deployed workspace with the matching callback and language handlers. Check both providers and transports, session restoration, unsaved edits during language changes, voice permissions, asset transfers and passkeys on each supported platform. Discovery remains optional for older v1 deployments.

@@ -1,3 +1,7 @@
+const { parseAuthCallback } = require('./auth')
+const views = { home: '/', allProjects: '/projects', ideas: '/ideas', worksheets: '/worksheets',
+  vcs: '/vcs', shared: '/shared', context: '/context', webSettings: '/settings' }
+
 function resource(kind, id) {
   if (!['project', 'worksheet'].includes(kind) || typeof id !== 'string' ||
       !/^[A-Za-z0-9_-]{1,128}$/.test(id)) return null
@@ -6,7 +10,7 @@ function resource(kind, id) {
 
 function deepLink(value) {
   if (typeof value !== 'string' || value.length > 8192 || /[\\#\r\n]/.test(value)) return null
-  const match = /^blasto-vibe:\/\/(project|worksheet|ideas|settings|handoff)(?:\/([\w-]*))?(?:\?(.+))?$/.exec(value)
+  const match = /^blasto-vibe:\/\/(project|worksheet|home|projects|ideas|worksheets|vcs|shared|context|settings|handoff)(?:\/([\w-]*))?(?:\?(.+))?$/.exec(value)
   if (!match) return null
   const [, kind, id, query] = match
   if (kind === 'handoff' && !id) {
@@ -17,17 +21,18 @@ function deepLink(value) {
     return '/ideas?' + new URLSearchParams({ title, summary })
   }
   if (query) return null
-  if (['ideas', 'settings'].includes(kind)) return id ? null : '/' + kind
+  const path = kind === 'home' ? '/' : '/' + kind
+  if (Object.values(views).includes(path)) return id ? null : path
   return resource(kind, id)
 }
 
 function register(app, receive, focus) {
   const argv = args => {
-    const link = args.find(arg => deepLink(arg))
+    const link = args.find(arg => deepLink(arg) || parseAuthCallback(arg))
     if (link) receive(link)
   }
   app.on('open-url', (event, url) => { event.preventDefault(); receive(url) })
   app.on('second-instance', (_, args) => { focus(); argv(args) })
   argv(process.argv.slice(1))
 }
-module.exports = { deepLink, resource, register }
+module.exports = { views, deepLink, resource, register }

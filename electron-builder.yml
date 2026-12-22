@@ -12,6 +12,12 @@ protocols:
     schemes: [blasto-vibe]
 mac:
   category: public.app-category.developer-tools
+  extraResources:
+    - from: build
+      to: .
+      filter: ["en.lproj/InfoPlist.strings", "es.lproj/InfoPlist.strings"]
+  extendInfo:
+    NSMicrophoneUsageDescription: Blasto Vibe uses the microphone for voice chat.
   hardenedRuntime: true
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist

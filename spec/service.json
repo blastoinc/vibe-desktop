@@ -10,13 +10,22 @@
     "repository": "blastoinc/vibe",
     "defaultUrl": "https://vibe.blasto.dev",
     "discovery": ["/api/capabilities", "/api/health"],
-    "capabilities": ["vibe.workspace.v1", "vibe.vcs.v1", "vibe.ideas.v1", "vibe.planning.v1", "vibe.context.v1"],
+    "capabilities": ["vibe.workspace.v1", "vibe.vcs.v1", "vibe.ideas.v1", "vibe.planning.v1", "vibe.context.v1", "vibe.collaboration.v1"],
+    "features": ["chat", "code", "voice_ws", "project_assets", "SSE", "WebSocket", "TOTP", "WebAuthn", "passkeys"],
+    "partition": "persist:blasto-vibe",
+    "views": ["/", "/projects", "/ideas", "/worksheets", "/vcs", "/shared", "/context", "/settings"],
     "compatibility": "Additive v1 extensions only. Ignore unknown fields and capabilities. Missing optional capabilities never prevent connection."
   },
-  "desktopCapabilities": ["launcher", "recentProjects", "ideas", "notifications", "tray", "repositoryPicker", "workspaceSwitcher", "pulseHandoff"],
+  "desktopCapabilities": ["launcher", "recentProjects", "ideas", "notifications", "tray", "repositoryPicker", "workspaceSwitcher", "pulseHandoff", "nativeDownloads", "fileUploads", "contextMenu", "spellcheck", "findInPage", "themeSync", "localeSync"],
+  "auth": {
+    "providers": ["/api/auth/github", "/api/auth/cloudflare"],
+    "workspace": ["/api/auth/login", "/api/auth/verify"],
+    "callbacks": ["blasto-vibe://auth/callback", "http://127.0.0.1:<ephemeral>/callback"],
+    "policy": "Single-use OAuth state, confirmation for token-only protocol links, workspace main frame only"
+  },
   "deepLinks": {
     "protocol": "blasto-vibe://",
-    "routes": ["project/<id>", "worksheet/<id>", "ideas", "settings", "handoff?title=...&summary=..."],
+    "routes": ["project/<id>", "worksheet/<id>", "home", "projects", "ideas", "worksheets", "vcs", "shared", "context", "settings", "handoff?title=...&summary=..."],
     "invariant": "Resolve only to validated relative paths on the configured workspace."
   },
   "updates": {

@@ -1,7 +1,22 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
 // Workspace API. Each invocation is also authorized in the main process.
+function subscribe(channel, callback) {
+  if (typeof callback !== 'function') throw new TypeError()
+  const handler = (_, payload) => callback(payload)
+  ipcRenderer.on(channel, handler)
+  return () => ipcRenderer.removeListener(channel, handler)
+}
+
 const api = {
+  onLocaleChanged: callback => subscribe('locale', callback),
+  onThemeChanged: callback => subscribe('theme', callback),
+  startOAuthFlow: (provider, transport) => ipcRenderer.invoke('oauth', provider, transport),
+  onAuthCallback(callback) {
+    const unsubscribe = subscribe('auth-callback', callback)
+    ipcRenderer.invoke('auth-ready').catch(() => {})
+    return unsubscribe
+  },
   /** @returns {Promise<{name:string,path:string}|null>} */
   chooseRepository: () => ipcRenderer.invoke('folder'),
   /** @param {string} body @param {string} deepLink @returns {Promise<boolean>} */
@@ -20,3 +35,14 @@ if (location.protocol === 'file:') Object.assign(api, {
   reset: () => ipcRenderer.invoke('reset')
 })
 if (process.isMainFrame) contextBridge.exposeInMainWorld('blastoDesktop', api)
+
+if (process.isMainFrame && location.protocol === 'https:') {
+  api.onLocaleChanged(language => {
+    document.documentElement.lang = language
+    window.dispatchEvent(new CustomEvent('blasto:locale-change', { detail: language }))
+  })
+  api.onThemeChanged(theme => {
+    document.documentElement.dataset.desktopTheme = theme.dark ? 'dark' : 'light'
+    window.dispatchEvent(new CustomEvent('blasto:theme-change', { detail: theme }))
+  })
+}
