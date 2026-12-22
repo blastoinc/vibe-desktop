@@ -4,6 +4,8 @@
   "view": "View",
   "window": "Window",
   "help": "Help",
+  "documentation": "Documentation",
+  "helpAssistant": "Help Assistant",
   "about": "About Blasto Vibe Desktop",
   "quit": "Quit",
   "hide": "Hide",
