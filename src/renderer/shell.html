@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blasto Vibe Desktop</title>
+  <link rel="stylesheet" href="shell.css">
+  <script defer src="shell.js"></script>
+</head>
+<body hidden>
+  <header>
+    <img src="../../assets/icon-256.png" alt="" width="36" height="36">
+    <strong>Blasto Vibe Desktop</strong>
+    <select id="language">
+      <option value="auto" data-text="auto"></option>
+      <option value="en">EN</option><option value="es">ES</option>
+    </select>
+    <select id="theme">
+      <option value="system" data-text="system"></option>
+      <option value="light" data-text="light"></option>
+      <option value="dark" data-text="dark"></option>
+    </select>
+  </header>
+  <main>
+    <div class="signal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <h1 id="title"></h1>
+    <p id="intro"></p>
+    <aside id="safe" role="alert">
+      <p data-text="warning"></p>
+      <button id="reset" data-text="reset"></button>
+    </aside>
+    <section id="launch">
+      <form id="jump">
+        <label for="identifier" data-text="identifier"></label>
+        <div class="row">
+          <select id="kind">
+            <option value="project" data-text="project"></option>
+            <option value="worksheet" data-text="worksheet"></option>
+          </select>
+          <input id="identifier" required maxlength="128" autocomplete="off">
+          <button data-text="go"></button>
+        </div>
+      </form>
+      <div id="projects"></div>
+    </section>
+    <section id="setup">
+      <form id="server">
+        <label for="workspace" data-text="workspace"></label>
+        <input id="workspace" type="url" required placeholder="https://vibe.blasto.dev" autocomplete="off">
+        <div class="row">
+          <button id="connect"></button>
+          <button class="secondary" type="button" id="check" data-text="check"></button>
+        </div>
+      </form>
+      <div id="recent"></div>
+    </section>
+    <output aria-live="polite" id="status"></output>
+  </main>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "schema": "blasto.i18n.v5",
+  "version": 5,
+  "service": "vibe-desktop",
+  "reference": "blastoinc/pulse",
+  "defaultLanguage": "en",
+  "supportedLanguages": ["en", "es"],
+  "locales": {"en": "en-US", "es": "es-ES"},
+  "preferences": ["auto", "en", "es"],
+  "negotiation": ["savedPreference", "systemLocales", "en"],
+  "languageTags": "BCP-47",
+  "catalog": "src/shared/locales/{language}.json",
+  "placeholder": "{{name}}",
+  "keyParity": true,
+  "placeholderParity": true,
+  "allowEmpty": false,
+  "dateTime": {"formatter": "Intl.DateTimeFormat", "dateStyle": "medium", "timeStyle": "short"}
+}

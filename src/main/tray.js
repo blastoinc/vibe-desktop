@@ -1,0 +1,16 @@
+const { languageMenu } = require('./menu')
+function createTray({ Tray, Menu, nativeImage }, path, actions) {
+  const icon = nativeImage.createFromPath(path)
+  const tray = new Tray(process.platform === 'darwin' ? icon.resize({ width: 18 }) : icon)
+  tray.on('click', actions.open)
+  return (t, state, status) => {
+    const label = new URL(state.workspace).host + ' · ' + t(status)
+    tray.setToolTip('Blasto Vibe Desktop · ' + label)
+    const item = name => ({ label: t(name), click: actions[name] })
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label, enabled: false }, item('open'), item('launcher'), item('ideas'), item('settings'),
+      languageMenu(t, state, actions.language), { type: 'separator' }, item('quit')
+    ]))
+  }
+}
+module.exports = { createTray }

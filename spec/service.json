@@ -1,0 +1,35 @@
+{
+  "schema": "blasto.service.v5",
+  "version": 5,
+  "id": "vibe-desktop",
+  "name": "Blasto Vibe Desktop",
+  "repository": "blastoinc/vibe-desktop",
+  "appId": "dev.blasto.vibe.desktop",
+  "platforms": ["macOS", "Windows", "Linux"],
+  "workspace": {
+    "repository": "blastoinc/vibe",
+    "defaultUrl": "https://vibe.blasto.dev",
+    "discovery": ["/api/capabilities", "/api/health"],
+    "capabilities": ["vibe.workspace.v1", "vibe.vcs.v1", "vibe.ideas.v1", "vibe.planning.v1", "vibe.context.v1"],
+    "compatibility": "Additive v1 extensions only. Ignore unknown fields and capabilities. Missing optional capabilities never prevent connection."
+  },
+  "desktopCapabilities": ["launcher", "recentProjects", "ideas", "notifications", "tray", "repositoryPicker", "workspaceSwitcher", "pulseHandoff"],
+  "deepLinks": {
+    "protocol": "blasto-vibe://",
+    "routes": ["project/<id>", "worksheet/<id>", "ideas", "settings", "handoff?title=...&summary=..."],
+    "invariant": "Resolve only to validated relative paths on the configured workspace."
+  },
+  "updates": {
+    "provider": "github",
+    "owner": "blastoinc",
+    "repo": "vibe-desktop",
+    "invariant": "Stable packaged releases only. Require explicit restart approval. Disable in recovery."
+  },
+  "safeMode": {
+    "windowMs": 30000,
+    "threshold": 3,
+    "invariant": "After three rapid failed startups keep recovery local until the user resets desktop settings."
+  },
+  "settingsVersion": 2,
+  "i18n": "i18n.json"
+}

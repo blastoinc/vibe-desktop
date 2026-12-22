@@ -1,0 +1,68 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { EventEmitter } = require('node:events')
+const { preferences, workspace, trusted, external, guard } = require('../src/main/security')
+const { deepLink, resource, register } = require('../src/main/deep-links')
+const origin = 'https://team.example'
+const local = 'file:///app/shell.html'
+
+test('sandboxed web preferences and exact origins', () => {
+  assert.deepEqual(preferences, { contextIsolation: true, nodeIntegration: false, sandbox: true,
+    webSecurity: true, spellcheck: true, webviewTag: false })
+  assert.equal(workspace(' HTTPS://TEAM.example:443/ '), origin)
+  for (const value of [null, {}, 'http://team.example', origin + '/foo', origin + '?key', 'https://a:b@team.example']) {
+    assert.equal(workspace(value), null)
+  }
+  for (const value of [origin + '.evil', origin + ':8888', local + '?url', 'file:///other', 'data:,abc', 'blob:' + origin + '/a']) {
+    assert.equal(trusted(value, origin, local), false)
+  }
+  assert.ok(trusted(local, origin, local))
+  assert.ok(trusted(origin + '/ideas', origin, local))
+})
+
+test('external protocol allowlist and guarded navigation', () => {
+  for (const value of ['javascript:alert(1)', 'file:///tmp', 'http://example.com', 'blasto-other://a', 'mailto:a%0Ab']) {
+    assert.equal(external(value), null)
+  }
+  assert.ok(external('mailto:user@example.org'))
+  assert.ok(external('blasto-pulse://home'))
+  const contents = new EventEmitter()
+  const opened = [], loaded = [], links = []
+  contents.setWindowOpenHandler = fn => { contents.popup = fn }
+  contents.loadURL = async url => loaded.push(url)
+  guard(contents, () => origin, local, async url => opened.push(url), link => links.push(link))
+  let prevented = 0
+  const event = { preventDefault: () => prevented++ }
+  contents.emit('will-navigate', event, origin)
+  contents.emit('will-navigate', event, 'https://elsewhere.example')
+  contents.emit('will-redirect', event, 'https://elsewhere.example')
+  assert.equal(prevented, 2)
+  for (const url of ['file:///secret', origin, 'blasto-vibe://ideas']) {
+    assert.deepEqual(contents.popup({ url }), { action: 'deny' })
+  }
+  assert.deepEqual(opened, ['https://elsewhere.example/'])
+  assert.deepEqual(loaded, [origin])
+  assert.deepEqual(links, ['blasto-vibe://ideas'])
+})
+
+test('links map to bounded routes and encode Pulse input as data', () => {
+  for (const [value, route] of Object.entries({
+    'project/a-1': '/projects/a-1', 'worksheet/a_b': '/worksheets/a_b', ideas: '/ideas', settings: '/settings',
+    'handoff?title=A%26B&summary=two%20words&url=bad': '/ideas?title=A%26B&summary=two+words'
+  })) assert.equal(deepLink('blasto-vibe://' + value), route)
+  for (const value of ['project/../a', 'worksheet/%2f', 'settings/abc', 'ideas?x', 'handoff', 'project/', 'user@ideas', 'handoff?title=' + 'x'.repeat(201)]) {
+    assert.equal(deepLink('blasto-vibe://' + value), null)
+  }
+  assert.equal(resource('project', 'x'.repeat(129)), null)
+  assert.equal(deepLink('https://ideas'), null)
+})
+
+test('single instance events route macOS and argv links', () => {
+  const app = new EventEmitter(), received = []
+  let focus = 0
+  register(app, link => received.push(link), () => focus++)
+  app.emit('open-url', { preventDefault() {} }, 'blasto-vibe://ideas')
+  app.emit('second-instance', {}, ['app', '--flag', 'blasto-vibe://settings'])
+  assert.equal(focus, 1)
+  assert.deepEqual(received, ['blasto-vibe://ideas', 'blasto-vibe://settings'])
+})

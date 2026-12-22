@@ -1,0 +1,32 @@
+function updates(updater, dialog, translate, enabled) {
+  let manual = false
+  const message = key => dialog.showMessageBox({ message: translate(key) })
+  updater.autoInstallOnAppQuit = false
+  updater.allowDowngrade = false
+  updater.allowPrerelease = false
+  updater.on('error', () => {
+    if (manual) message('unavailable')
+    manual = false
+  })
+  updater.on('update-not-available', () => {
+    if (manual) message('current')
+    manual = false
+  })
+  updater.on('update-downloaded', async () => {
+    if (!enabled()) return
+    const { response } = await dialog.showMessageBox({
+      message: translate('ready'), buttons: ['restart', 'later'].map(k => translate(k)), cancelId: 1
+    })
+    if (!response && enabled()) updater.quitAndInstall()
+  })
+  return async (interactive = false) => {
+    if (!enabled()) return interactive && message('unavailable')
+    manual = interactive
+    try { await updater.checkForUpdates() }
+    catch {
+      if (manual) message('unavailable')
+      manual = false
+    }
+  }
+}
+module.exports = { updates }

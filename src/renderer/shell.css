@@ -1,0 +1,58 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f7f6f2, #1f1e1d);
+  --surface: light-dark(#fffefa, #282725);
+  --accent: light-dark(#ad4828, #f29a75);
+  --ink: light-dark(#282725, #fffefa);
+  --muted: light-dark(#68635e, #c4bdb5);
+  --line: color-mix(in srgb, var(--ink) 16%, transparent);
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.5 system-ui, sans-serif;
+}
+* { box-sizing: border-box }
+body { margin: 0 }
+header, .row, .signal { display: flex; align-items: center; gap: 10px }
+header { padding: 22px 4vw }
+strong { margin-right: auto; letter-spacing: -.4px }
+main {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: 0 16px 56px #3016000a;
+  margin: clamp(10px, 10vh, 120px) auto 32px;
+  padding: 36px 42px;
+  width: min(570px, 92vw);
+}
+.signal { gap: 4px; height: 40px }
+i { background: var(--accent); width: 6px; height: 13px; border-radius: 8px }
+i:nth-child(2) { height: 28px }
+i:nth-child(3) { height: 40px }
+i:nth-child(4) { height: 22px }
+h1 { font-size: 30px; letter-spacing: -1px; margin: 16px 0 8px; line-height: 1.2 }
+p, output { color: var(--muted); margin: 0 0 24px }
+aside { border-left: 3px solid var(--accent); padding-left: 18px; margin-top: 24px }
+label, h2 { display: block; margin: 22px 0 8px; font-size: 14px; font-weight: 600 }
+button, select, input {
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+}
+header select { background: transparent; padding: 7px; font-size: 14px }
+input { width: 100%; background: var(--bg) }
+button, select { cursor: pointer }
+button { font-weight: 600; background: var(--accent); color: var(--surface) }
+button:hover { filter: brightness(.93) }
+button:disabled { opacity: .55; cursor: progress }
+.secondary { background: transparent; color: var(--accent) }
+#server .row { margin-top: 16px; flex-wrap: wrap }
+#server button { flex: auto }
+section + section { border-top: 1px solid var(--line); margin-top: 24px }
+section[hidden] + section { border: none }
+section div > .entry { margin: 0 6px 6px 0; font-size: 13px; overflow-wrap: anywhere; max-width: 100% }
+output:not(:empty) { display: block; margin: 20px 0 0 }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }

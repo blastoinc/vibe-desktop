@@ -1,0 +1,58 @@
+const fs = require('node:fs')
+const { workspace } = require('./security')
+const DEFAULT = 'https://vibe.blasto.dev'
+const pick = (list, value) => list.includes(value) ? value : list[0]
+const recent = values => [...new Set(values)].slice(0, 8)
+const array = value => Array.isArray(value) ? value : []
+
+function migrate(raw = {}) {
+  if (!raw || typeof raw !== 'object') raw = {}
+  if (raw.version > 2) throw new Error('Newer settings schema')
+  const origin = workspace(raw.workspace || raw.workspaceUrl || raw.serverUrl)
+  const bounds = raw.bounds || {}
+  const valid = ['width', 'height', 'x', 'y'].every(k => Number.isSafeInteger(bounds[k]) && Math.abs(bounds[k]) < 65536)
+  return {
+    version: 2, workspace: origin || DEFAULT, configured: Boolean(origin && (raw.configured ?? raw.version !== 2)),
+    theme: pick(['system', 'light', 'dark'], raw.theme),
+    language: pick(['auto', 'en', 'es'], raw.language),
+    bounds: valid && bounds.width >= 720 && bounds.height >= 540
+      ? { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height } : undefined,
+    recentWorkspaces: recent(array(raw.recentWorkspaces).map(workspace).filter(Boolean)),
+    projects: recent(array(raw.projects).filter(id => typeof id === 'string' && /^[\w-]{1,128}$/.test(id))),
+    crashes: array(raw.crashes).filter(Number.isFinite),
+    started: Number.isFinite(raw.started) ? raw.started : null,
+    recovery: !!raw.recovery
+  }
+}
+
+function startup(state, now) {
+  const crashes = state.crashes.filter(t => now >= t && now - t <= 30000)
+  if (state.started !== null && now >= state.started && now - state.started <= 30000) crashes.push(state.started)
+  return { crashes, started: now, recovery: state.recovery || crashes.length >= 3 }
+}
+
+function createStore(file) {
+  let raw
+  try { raw = JSON.parse(fs.readFileSync(file, 'utf8')) }
+  catch (error) {
+    if (error instanceof SyntaxError) fs.renameSync(file, file + '.broken-' + Date.now())
+    else if (error.code !== 'ENOENT') throw error
+  }
+  let state = migrate(raw)
+  function save(patch) {
+    const next = migrate({ ...state, ...patch })
+    fs.writeFileSync(file + '.tmp', JSON.stringify(next), { mode: 0o600 })
+    fs.renameSync(file + '.tmp', file)
+    state = next
+  }
+  return {
+    get: () => state, save,
+    reset: () => save(migrate()),
+    connect(origin) {
+      if (!workspace(origin)) throw new TypeError('Invalid origin')
+      save({ workspace: origin, configured: true, projects: origin === state.workspace ? state.projects : [],
+        recentWorkspaces: [origin, ...state.recentWorkspaces] })
+    }
+  }
+}
+module.exports = { DEFAULT, migrate, startup, createStore }

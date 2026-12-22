@@ -1,0 +1,37 @@
+# Blasto Vibe Desktop
+
+Blasto Inc’s Electron client for [Blasto Vibe](https://github.com/blastoinc/vibe) runs on macOS, Windows and Linux. Download an installer for your platform from [GitHub Releases](https://github.com/blastoinc/vibe-desktop/releases) when available.
+
+## Connect
+
+The first launch suggests https://vibe.blasto.dev. For a self-hosted workspace, enter its HTTPS origin, including the port if needed. Only connect to a server you trust. Check connection probes the server without browser credentials. Connect requires a successful JSON response from `/api/health`. Discovery at `/api/capabilities` is optional. A network failure during navigation opens a retry screen.
+
+| Action | macOS | Windows and Linux |
+| --- | --- | --- |
+| Quick launcher | ⌘ K | Ctrl K |
+| Idea Generator | ⌘ Shift I | Ctrl Shift I |
+| Desktop workspace settings | ⌘ , | Ctrl , |
+| Quit | ⌘ Q | Ctrl Q |
+
+Use the launcher to enter a project or worksheet ID, reopen a recent project, or select a recent workspace and connect. Switching servers clears recent project IDs. Closing the window keeps the app in the tray. Use Quit to stop it. Change appearance in desktop settings and language there or in the tray.
+
+## Integrations
+
+The OS dispatches `blasto-vibe://project/demo`, `blasto-vibe://worksheet/demo`, `blasto-vibe://ideas` and `blasto-vibe://settings` to the active workspace. The settings link opens the web settings page. IDs accept 1–128 ASCII letters, digits, underscores or hyphens.
+
+Blasto Pulse Desktop can send `blasto-vibe://handoff?title=Review&summary=Plan%20next%20steps`. The desktop opens the workspace’s `/ideas` page with encoded title and summary parameters. The server controls prefill behavior. Keep secrets out of links because URLs can appear in logs.
+
+Only the configured top-level workspace can invoke the native methods on `window.blastoDesktop`.
+
+- `chooseRepository()` returns a promise for a normalized absolute path and folder name, or null on cancel. Choosing a folder shares its path with that workspace. File operations remain unavailable.
+- `notify(body, deepLink)` returns a promise for a boolean. Clicks focus the window and open the validated route while the same workspace is active.
+
+Desktop settings live in `settings.json` under Electron’s user data directory. Three rapid failed startups within 30 seconds open local recovery. Reset clears preferences and recent items. Browser cookies and server data remain intact.
+
+## Development
+
+Node 22 and CommonJS. The main process owns navigation, IPC and native services. The sandboxed preload exposes narrow methods. The bundled shell has no network access of its own.
+
+GitHub Actions installs dependencies, syntax-checks JavaScript and runs the Node test suite. Leave installs, tests, Electron execution and packaging to Actions. The only local generation step is `node scripts/generate-icons.js`. Use `node --check` for individual scripts.
+
+See [service contract](spec/service.json), [localization contract](spec/i18n.json) and [release guide](docs/DESKTOP_RELEASE.md).

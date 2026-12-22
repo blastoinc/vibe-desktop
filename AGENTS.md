@@ -1,0 +1,8 @@
+# Blasto Vibe Desktop contributor rules
+
+Read spec/service.json and spec/i18n.json before changing behavior. Preserve additive v1 compatibility with blastoinc/vibe. Use Blasto, Blasto Inc, blastoinc and blasto.dev consistently.
+
+- Keep CommonJS JavaScript and a sandboxed, context-isolated renderer with web security and spellcheck enabled. Keep Node integration off. Validate all navigation, external protocols, IPC senders, frames and arguments in main. Never expose IPC or filesystem primitives.
+- Keep recovery local. Test migrations and crash tracking in CI. Preserve explicit update consent and tagged release gates.
+- Update both catalogs together. Require matching keys and placeholder multisets, nonempty translations and localized Intl date and time output.
+- Leave dependency installation, tests, builds and Electron smoke tests to GitHub Actions. Local checks are limited to node --check and the built-in-only scripts/generate-icons.js generator.
