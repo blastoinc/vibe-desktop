@@ -1,9 +1,9 @@
-const path = require('node:path')
 const { pathToFileURL } = require('node:url')
+const paths = require('./paths')
 const { preferences } = require('./security')
 
 function finder({ BrowserWindow, ipcMain }, parent, messages) {
-  const url = pathToFileURL(path.join(__dirname, '../renderer/find.html')).href
+  const url = pathToFileURL(paths.find).href
   let panel
   const target = parent.webContents
   ipcMain.handle('find', (event, query, forward, next) => {
@@ -25,7 +25,7 @@ function finder({ BrowserWindow, ipcMain }, parent, messages) {
     open() {
       if (panel) return panel.focus()
       panel = new BrowserWindow({ parent, width: 490, height: 120, resizable: false,
-        title: messages().find, webPreferences: { ...preferences, preload: path.join(__dirname, '../preload/find.js') } })
+        title: messages().find, webPreferences: { ...preferences, preload: paths.findPreload } })
       panel.removeMenu()
       panel.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
       panel.webContents.on('will-navigate', event => event.preventDefault())

@@ -148,6 +148,9 @@ jobs:
           if ($LASTEXITCODE) { throw 'The installer build failed.' }
           ./scripts/verify-windows.ps1 -Path (Get-ChildItem dist -Filter *.exe -Recurse).FullName
 
+      - name: Verify that packages contain only compiled output
+        run: node scripts/verify-compiled.js --dir dist-app --asar dist
+
       - uses: actions/upload-artifact@v4
         with:
           name: Blasto-Vibe-${{ matrix.os }}

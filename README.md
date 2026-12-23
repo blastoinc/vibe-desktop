@@ -38,6 +38,8 @@ Node 22 and CommonJS. The main process owns navigation, IPC and native services.
 
 GitHub Actions installs dependencies, syntax-checks JavaScript and runs the Node test suite. Leave installs, tests, Electron execution and packaging to Actions. The only local generation step is `node scripts/generate-icons.js`. Use `node --check` for individual scripts.
 
+`npm start` runs from `src/`. Package builds first run `scripts/bundle-app.js`, which bundles and minifies the app into `dist-app/`. `scripts/verify-compiled.js` fails the build if a package contains anything else.
+
 Packages are unsigned by default. To turn on signing, see the [signing setup guide](docs/SIGNING.md).
 
 See [web parity](docs/WEB_PARITY.md), [service contract](spec/service.json), [localization contract](spec/i18n.json) and [release guide](docs/DESKTOP_RELEASE.md).
