@@ -5,7 +5,7 @@ function languageMenu(t, state, set) {
   })) }
 }
 
-function menu({ Menu, t, state, actions }) {
+function menu({ Menu, t, state, actions, sso = false }) {
   const mac = process.platform === 'darwin'
   const role = (role, key = role) => ({ role, label: t(key) })
   const item = (key, accelerator) => ({ label: t(key), accelerator, click: actions[key] })
@@ -13,7 +13,8 @@ function menu({ Menu, t, state, actions }) {
   const quit = item('quit', 'CmdOrCtrl+Q')
   const template = [
     group('file', [item('launcher', 'CmdOrCtrl+K'), item('ideas', 'CmdOrCtrl+Shift+I'),
-      item('settings', 'CmdOrCtrl+,'), role('close'), ...mac ? [] : [quit]]),
+      item('settings', 'CmdOrCtrl+,'),
+      ...sso ? [item('ssoSignIn'), item('ssoSignOut')] : [], role('close'), ...mac ? [] : [quit]]),
     group('edit', ['undo', 'redo', 'cut', 'copy', 'paste', 'pasteAndMatchStyle', 'selectAll'].map(name => role(name))),
     group('navigate', [
       item('back', 'CmdOrCtrl+['), item('forward', 'CmdOrCtrl+]'),

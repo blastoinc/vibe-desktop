@@ -17,7 +17,9 @@ function parseAuthCallback(value) {
   return code && state && !token ? { code, state } : null
 }
 
-function startLoopbackAuth({ state = randomBytes(32).toString('hex'), language, receive, timeout = 180000 }) {
+// Core registers /auth/callback for loopback addresses and only returns codes.
+function startLoopbackAuth({ state = randomBytes(32).toString('hex'), language, receive, timeout = 180000, core = false }) {
+  const path = core ? '/auth/callback' : '/callback'
   return new Promise((resolve, reject) => {
     let timer, closed = false
     const close = () => {
@@ -28,9 +30,9 @@ function startLoopbackAuth({ state = randomBytes(32).toString('hex'), language, 
       server.closeAllConnections()
     }
     const server = http.createServer((req, res) => {
-      const result = req.url.startsWith('/callback?') && parseAuthCallback(callback + req.url.slice(9))
+      const result = req.url.startsWith(path + '?') && parseAuthCallback(callback + req.url.slice(path.length))
       const ok = !closed && req.method === 'GET' && req.headers.host === '127.0.0.1:' + server.address().port &&
-        result && result.state === state
+        result && result.state === state && (!core || !!result.code)
       const lang = language()
       res.writeHead(ok ? 200 : 400, {
         'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
@@ -49,7 +51,7 @@ function startLoopbackAuth({ state = randomBytes(32).toString('hex'), language, 
     server.on('error', error => { close(); reject(error) })
     server.listen(0, '127.0.0.1', () => {
       timer = setTimeout(close, timeout)
-      resolve({ state, redirectUri: 'http://127.0.0.1:' + server.address().port + '/callback', close })
+      resolve({ state, redirectUri: 'http://127.0.0.1:' + server.address().port + path, close })
     })
   })
 }

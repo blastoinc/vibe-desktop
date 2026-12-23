@@ -22,6 +22,13 @@ function trusted(value, origin, shellURL) {
   return !!url && (url.href === shellURL || (url.protocol === 'https:' && url.origin === origin))
 }
 
+/** The only Core pages that the workspace window may show: sign-in and sign-out. */
+function coreRoute(value, core) {
+  if (!core || !trusted(value, core)) return false
+  const { pathname } = new URL(value)
+  return ['/authorize', '/logout'].includes(pathname) || pathname.startsWith('/api/auth/sso/')
+}
+
 function external(value) {
   const url = parse(value)
   if (url?.protocol === 'https:') return url.href
@@ -30,7 +37,8 @@ function external(value) {
   return null
 }
 
-function guard(contents, origin, shellURL, open, route, signIn = () => false) {
+function guard(contents, origin, shellURL, open, route, signIn = () => false, sso = () => false) {
+  const allowed = value => trusted(value, origin(), shellURL) || sso(value)
   function outside(value) {
     if (value.startsWith('blasto-vibe://')) return route(value)
     const href = external(value)
@@ -39,7 +47,7 @@ function guard(contents, origin, shellURL, open, route, signIn = () => false) {
   function navigate(event, details) {
     const value = typeof details === 'string' ? details : details?.url ?? event.url
     if (signIn(value)) return event.preventDefault()
-    if (!trusted(value, origin(), shellURL)) {
+    if (!allowed(value)) {
       event.preventDefault()
       if (typeof value === 'string') outside(value)
     }
@@ -53,7 +61,7 @@ function guard(contents, origin, shellURL, open, route, signIn = () => false) {
   })
   contents.on('will-redirect', (event, details) => {
     const value = typeof details === 'string' ? details : details?.url ?? event.url
-    if (!trusted(value, origin(), shellURL)) event.preventDefault()
+    if (!allowed(value)) event.preventDefault()
   })
   contents.setWindowOpenHandler(({ url }) => {
     if (signIn(url)) return { action: 'deny' }
@@ -62,4 +70,4 @@ function guard(contents, origin, shellURL, open, route, signIn = () => false) {
     return { action: 'deny' }
   })
 }
-module.exports = { parse, preferences, workspace, trusted, external, guard }
+module.exports = { parse, preferences, workspace, trusted, coreRoute, external, guard }

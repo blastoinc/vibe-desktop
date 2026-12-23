@@ -30,7 +30,7 @@ Only the configured top-level workspace can invoke the native methods on `window
 - `chooseRepository()` returns a promise for a normalized absolute path and folder name, or null on cancel. Choosing a folder shares its path with that workspace. File operations remain unavailable.
 - `notify(body, deepLink)` returns a promise for a boolean. Clicks focus the window and open the validated route while the same workspace is active.
 
-Desktop settings live in `settings.json` under Electron’s user data directory. Three rapid failed startups within 30 seconds open local recovery. Reset clears preferences and recent items. Browser cookies and server data remain intact.
+Desktop settings live in `settings.json` under Electron’s user data directory. Three rapid failed startups within 30 seconds open local recovery. Reset clears preferences and recent items. Browser cookies and server data remain intact. With [shared Blasto Core sign-in](docs/WEB_PARITY.md#shared-blasto-core-sign-in), the session is stored separately and encrypted by the OS. Reset removes it from this device, and signing out ends it in every Blasto app.
 
 ## Development
 

@@ -14,7 +14,7 @@
     "bridge": "blastoDesktop.onLocaleChanged",
     "event": "blasto:locale-change"
   },
-  "surfaces": ["shell", "titles", "menus", "tray", "contextMenu", "downloads", "notifications", "updates", "OAuth/SSO callbacks", "find"],
+  "surfaces": ["shell", "titles", "menus", "tray", "contextMenu", "downloads", "notifications", "updates", "OAuth/SSO callbacks", "Core sign-in", "find"],
   "languageTags": "BCP-47",
   "helpMenuKeys": ["help", "documentation", "helpAssistant"],
   "catalog": "src/shared/locales/{language}.json",
