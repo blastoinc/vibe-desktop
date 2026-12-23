@@ -1,6 +1,6 @@
 # Blasto Vibe Desktop
 
-Blasto Inc’s Electron client for [Blasto Vibe](https://github.com/blastoinc/vibe) runs on macOS, Windows and Linux. Download an installer for your platform from [GitHub Releases](https://github.com/blastoinc/vibe-desktop/releases) when available.
+Blasto Inc’s Electron client for [Blasto Vibe](https://github.com/blastoinc/vibe) runs on macOS, Windows and Linux. Public downloads are not available yet. [GitHub Releases](https://github.com/blastoinc/vibe-desktop/releases) is an internal record. See [how installers are distributed](docs/DESKTOP_RELEASE.md#distribute-the-signed-installers).
 
 ## Connect
 
@@ -37,5 +37,7 @@ Desktop settings live in `settings.json` under Electron’s user data directory.
 Node 22 and CommonJS. The main process owns navigation, IPC and native services. The sandboxed preload exposes narrow methods. The bundled shell has no network access of its own.
 
 GitHub Actions installs dependencies, syntax-checks JavaScript and runs the Node test suite. Leave installs, tests, Electron execution and packaging to Actions. The only local generation step is `node scripts/generate-icons.js`. Use `node --check` for individual scripts.
+
+Packages are unsigned by default. To turn on signing, see the [signing setup guide](docs/SIGNING.md).
 
 See [web parity](docs/WEB_PARITY.md), [service contract](spec/service.json), [localization contract](spec/i18n.json) and [release guide](docs/DESKTOP_RELEASE.md).
