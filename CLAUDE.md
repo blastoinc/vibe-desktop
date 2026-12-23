@@ -6,4 +6,5 @@ Read spec/service.json and spec/i18n.json before changing behavior. Preserve add
 - Keep recovery local. Test migrations and crash tracking in CI. Preserve explicit update consent and tagged release gates.
 - Keep frozen Documentation and the Blasto Core Help Assistant inside the configured workspace. Route Help actions and deep links to `#help/docs` and `#help/assistant` without changing numbered Navigate shortcuts.
 - Update both catalogs together. Require matching keys and placeholder multisets, nonempty translations and localized Intl date and time output.
+- Ship compiled output only. Customer packages contain the minified `dist-app/` bundle, runtime assets, `package.json` and a license, never source, source maps, tests, specs, scripts or `node_modules`. Add new entry points to `scripts/bundle-app.js` and `scripts/verify-compiled.js`, resolve app files through `src/main/paths.js`, and keep the verification steps in both workflows.
 - Leave dependency installation, tests, builds and Electron smoke tests to GitHub Actions. Local checks are limited to node --check and the built-in-only scripts/generate-icons.js generator.

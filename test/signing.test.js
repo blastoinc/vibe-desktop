@@ -42,8 +42,8 @@ test('signed builds require a signature on every platform', () => {
 })
 
 test('packages are unsigned by default and no build script publishes', () => {
-  assert.equal(scripts.build, 'electron-builder --publish never')
-  assert.equal(scripts['build:signed'], 'electron-builder --config electron-builder.signed.js --publish never')
+  assert.equal(scripts.build, 'npm run bundle && electron-builder --publish never')
+  assert.equal(scripts['build:signed'], 'npm run bundle && electron-builder --config electron-builder.signed.js --publish never')
   assert.doesNotMatch(read('electron-builder.yml'), /forceCodeSigning|signtoolOptions|azureSignOptions/)
   const source = read('.github/workflows/release.yml')
   const workflow = parse(source)

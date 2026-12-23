@@ -1,10 +1,20 @@
 appId: "dev.blasto.vibe.desktop"
 productName: "Blasto Vibe Desktop"
 asar: true
+extraMetadata:
+  main: dist-app/main.js
+# Ship compiled output only. Runtime dependencies are bundled into dist-app/main.js.
 files:
-  - src/**/*
+  - dist-app/**/*
   - assets/*.png
+  - LICENSE
   - package.json
+  - "!**/*.map"
+  - "!src/**/*"
+  - "!test/**/*"
+  - "!spec/**/*"
+  - "!scripts/**/*"
+  - "!node_modules/**/*"
 icon: build/icon.png
 artifactName: "Blasto-Vibe-Desktop-${version}-${arch}.${ext}"
 protocols:

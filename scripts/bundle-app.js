@@ -1,0 +1,23 @@
+const fs = require('node:fs')
+const path = require('node:path')
+const { execFileSync } = require('node:child_process')
+
+const root = path.resolve(__dirname, '..')
+const output = path.join(root, 'dist-app')
+
+// esbuild writes no source maps unless asked. Entry points are written as output=input.
+function esbuild(...args) {
+  execFileSync('npx', ['--yes', 'esbuild@0.25.12', ...args, '--bundle', '--minify', '--legal-comments=none'], {
+    cwd: root, stdio: 'inherit', shell: process.platform === 'win32' // npx is a .cmd file on Windows.
+  })
+}
+
+fs.rmSync(output, { recursive: true, force: true })
+// Runtime dependencies and the locale catalogs are bundled into main.js.
+esbuild('main=src/main/index.js', 'preload=src/preload/index.js', 'preload-find=src/preload/find.js',
+  '--platform=node', '--format=cjs', '--external:electron', '--outdir=dist-app')
+esbuild('shell=src/renderer/shell.js', 'shell=src/renderer/shell.css',
+  '--platform=browser', '--format=iife', '--outdir=dist-app/renderer')
+for (const name of ['shell.html', 'find.html']) {
+  fs.copyFileSync(path.join(root, 'src/renderer', name), path.join(output, 'renderer', name))
+}
