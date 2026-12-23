@@ -19,8 +19,9 @@ const { loginPath, createRequest, ssoManager } = require('./sso')
 const { downloads } = require('./downloads')
 const { contextMenu } = require('./context-menu')
 const { finder } = require('./find')
+const paths = require('./paths')
 
-const shellURL = pathToFileURL(path.join(__dirname, '../renderer/shell.html')).href
+const shellURL = pathToFileURL(paths.shell).href
 const asset = name => path.join(__dirname, '../../assets', name)
 let auth, sso, client, find, initialToken
 let win, store, tray, checkUpdates, language, t, pending
@@ -267,9 +268,9 @@ function start() {
     bounds.x >= a.x && bounds.y >= a.y && bounds.x < a.x + a.width - 80 && bounds.y < a.y + a.height - 40)
   const { width, height, x, y } = restored ? bounds : { width: 1180, height: 800 }
   win = new BrowserWindow({
-    width, height, x, y, minWidth: 720, minHeight: 540, icon: asset('icon-256.png'),
+    width, height, x, y, minWidth: 720, minHeight: 540, icon: paths.asset('icon-256.png'),
     backgroundColor: '#f7f6f2',
-    webPreferences: { ...preferences, partition, preload: path.join(__dirname, '../preload/index.js') }
+    webPreferences: { ...preferences, partition, preload: paths.preload }
   })
   const contents = win.webContents
   find = finder(electron, win, () => catalogs[language])
@@ -314,7 +315,7 @@ function start() {
     return false
   }, sso.allows)
   bridges()
-  tray = createTray(electron, asset('tray-icon.png'), actions)
+  tray = createTray(electron, paths.asset('tray-icon.png'), actions)
   const { autoUpdater } = require('electron-updater')
   autoUpdater.on('before-quit-for-update', () => { quitting = true })
   checkUpdates = updates(autoUpdater, dialog, key => t(key),

@@ -111,7 +111,7 @@ test('repository branding hygiene', () => {
   const banned = new RegExp([['blasto', '333'], ['fore', 'man']].map(parts => parts.join('')).join('|'), 'i')
   function scan(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (['node_modules', 'dist', '.git', 'package-lock.json'].includes(entry.name)) continue
+      if (['node_modules', 'dist', 'dist-app', '.git', 'package-lock.json'].includes(entry.name)) continue
       const file = path.join(dir, entry.name)
       assert.doesNotMatch(file, banned)
       if (entry.isDirectory()) scan(file)

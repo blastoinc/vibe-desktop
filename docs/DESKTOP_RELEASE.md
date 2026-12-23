@@ -3,7 +3,7 @@
 ## Prepare
 
 1. Review the version in package.json and the provider in electron-builder.yml. The app ID must remain `dev.blasto.vibe.desktop`. The provider targets `blastoinc/vibe-desktop`.
-2. Run **Desktop release** manually on a trusted ref. Each native runner uses Node 22, installs dependencies, checks syntax and runs tests before packaging. Manual runs never create a release, even on a tag. They are unsigned unless you check **Sign the packages**. Download each runner’s installer artifacts and update metadata from Actions.
+2. Run **Desktop release** manually on a trusted ref. Each native runner uses Node 22, installs dependencies, checks syntax and runs tests before packaging. It uploads installers only after checking that each `app.asar` contains nothing but compiled output. Manual runs never create a release, even on a tag. They are unsigned unless you check **Sign the packages**. Download each runner’s installer artifacts and update metadata from Actions.
 3. Configure signing with the [setup guide](SIGNING.md). Restrict release access and protect version tags. Keep certificates and credentials out of the checkout.
 
 ## Platform requirements
