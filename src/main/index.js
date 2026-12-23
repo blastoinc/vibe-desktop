@@ -3,7 +3,7 @@ const { app, BrowserWindow, ipcMain, nativeTheme, dialog, Notification, session,
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { preferences, workspace, trusted, guard } = require('./security')
-const { createStore, startup } = require('./store')
+const { createStore, createVault, startup } = require('./store')
 const { register, resource, deepLink, views, helpRoutes, sendHelp } = require('./deep-links')
 const { discover } = require('./discovery')
 const { folder } = require('./folder')
@@ -15,13 +15,15 @@ const { catalogs, translator, dateTime } = require('../shared/i18n')
 
 const { systemLanguage, acceptLanguage, syncHeaders, themePayload } = require('./sync')
 const { authentication, parseAuthCallback } = require('./auth')
+const { loginPath, createRequest, ssoManager } = require('./sso')
 const { downloads } = require('./downloads')
 const { contextMenu } = require('./context-menu')
 const { finder } = require('./find')
 const paths = require('./paths')
 
 const shellURL = pathToFileURL(paths.shell).href
-let auth, find, initialToken
+const asset = name => path.join(__dirname, '../../assets', name)
+let auth, sso, client, find, initialToken
 let win, store, tray, checkUpdates, language, t, pending
 let mode = 'first', quitting = false, generation = 0, stableTimer
 const state = () => store.get()
@@ -40,6 +42,9 @@ function active() {
   const contents = win.webContents
   if (trusted(contents.getURL(), origin())) return contents
 }
+
+// Core sign-in works from the launcher too, but never during setup or recovery.
+const ssoOrigin = () => state().recovery || !state().configured ? null : origin()
 
 async function confirm(key) {
   const { response } = await dialog.showMessageBox(win, {
@@ -64,7 +69,7 @@ function refresh() {
   t = translator(language)
   nativeTheme.themeSource = data.theme
   syncWindow()
-  menu({ Menu: electron.Menu, t, actions, state: data })
+  menu({ Menu: electron.Menu, t, actions, state: data, sso: sso.enabled() })
   tray(t, data, mode === 'remote' ? 'online' : mode === 'offline' ? 'offline' : data.recovery ? 'safe' : 'local')
 }
 
@@ -97,9 +102,42 @@ function visit(route) {
   })
 }
 
+function ssoMessage(key) {
+  focus()
+  dialog.showMessageBox(win, { type: 'warning', message: t(key), buttons: [t('ok')] }).catch(() => {})
+}
+
+/** Signs in through the system browser, whose Core session all Blasto apps share, or else in this window. */
+async function signIn(transport) {
+  const source = ssoOrigin()
+  const started = await sso.signIn(transport)
+  if (started !== false || source !== ssoOrigin()) return !!started
+  if (!sso.enabled()) {
+    ssoMessage('ssoFailed')
+    return false
+  }
+  sso.forget()
+  visit(loginPath)
+  return true
+}
+
+async function signOut() {
+  const source = ssoOrigin()
+  if (!source) return
+  // The first call drops the token at once, so the second ends a session made in this window.
+  const results = await Promise.all([sso.signOut(), client.fetch(source + '/api/auth/logout', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+    redirect: 'error', credentials: 'include', signal: AbortSignal.timeout(10000)
+  }).then(response => response.ok, () => false)])
+  if (source !== ssoOrigin()) return
+  visit('/')
+  if (results.includes(false)) ssoMessage('ssoSignOutFailed')
+}
+
 function receive(url) {
   const data = parseAuthCallback(url)
   if (data) {
+    if (sso?.receive(data)) return
     if (!win && data.token && !data.state) initialToken = data
     else if (active()) auth.receive(data)
     return
@@ -116,6 +154,7 @@ const actions = {
   forward: () => { if (active()) win.webContents.navigationHistory.goForward() },
   launcher: () => showShell(state().configured ? 'launcher' : 'first'),
   settings: () => showShell('settings'),
+  ssoSignIn: () => signIn(), ssoSignOut: () => signOut(),
   language: language => {
     store.save({ language })
     refresh()
@@ -135,7 +174,8 @@ function bridges() {
       return callback(...args)
     })
   }
-  handle('oauth', false, (provider, transport) => auth.start(provider, transport))
+  handle('oauth', false, (provider, transport) =>
+    provider === 'core' ? signIn(transport) : auth.start(provider, transport))
   handle('auth-ready', false, () => auth.listen(win.webContents.mainFrame))
   handle('folder', false, () => folder(dialog, win, t('folder')))
   handle('notify', false, (body, link) => {
@@ -157,6 +197,7 @@ function bridges() {
   })
   handle('reset', true, () => {
     if (!state().recovery) return
+    sso.forget()
     store.reset()
     pending = null
     showShell('first')
@@ -176,6 +217,7 @@ function bridges() {
     if (!result.online) return t('failed')
     if (connect === true) {
       const route = state().configured && target !== origin() ? '/' : pending || '/'
+      if (target !== origin()) sso.forget()
       store.connect(target)
       visit(route)
       return ''
@@ -198,8 +240,17 @@ function start() {
   session.defaultSession.setPermissionRequestHandler((_, __, callback) => callback(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
   const partition = 'persist:blasto-vibe'
-  const persistent = session.fromPartition(partition)
-  syncHeaders(persistent, origin, () => language)
+  const persistent = client = session.fromPartition(partition)
+  sso = ssoManager({
+    origin: ssoOrigin, settings: state, language: () => language, request: createRequest(electron.net),
+    open: url => shell.openExternal(url), changed: refresh,
+    vault: createVault(path.join(app.getPath('userData'), 'core-session'), electron.safeStorage),
+    done(ok) {
+      if (ok) visit('/')
+      else ssoMessage('ssoFailed')
+    }
+  })
+  syncHeaders(persistent, origin, () => language, sso.token)
   persistent.setPermissionCheckHandler((contents, permission, source, details) =>
     !!contents && contents === active() && permission === 'media' && source === origin() &&
     details.mediaType === 'audio')
@@ -228,10 +279,15 @@ function start() {
   win.on('page-title-updated', event => event.preventDefault())
   contents.on('did-start-navigation', (event, details, inPlace, main) => {
     const frame = details?.url ? details : event
-    if ((frame.isMainFrame ?? main) && !(frame.isSameDocument ?? inPlace)) auth.listen(null)
+    if ((frame.isMainFrame ?? main) && !(frame.isSameDocument ?? inPlace)) {
+      auth.listen(null)
+      // The web app opens this page after its own sign-out, so end the desktop session with it.
+      if (sso.allows(frame.url) && new URL(frame.url).pathname === '/logout') sso.signOut()
+    }
   })
   contents.on('did-finish-load', () => {
     syncWindow()
+    if (active()) sso.find().catch(() => {})
     if (initialToken && active()) {
       auth.receive(initialToken)
       initialToken = null
@@ -246,6 +302,10 @@ function start() {
   })
   guard(contents, origin, shellURL, url => shell.openExternal(url), receive, url => {
     if (!active()) return false
+    if (trusted(url, origin()) && new URL(url).pathname === loginPath) {
+      signIn()
+      return true
+    }
     for (const provider of ['github', 'cloudflare']) {
       if (url === origin() + '/api/auth/' + provider) {
         auth.start(provider)
@@ -253,7 +313,7 @@ function start() {
       }
     }
     return false
-  })
+  }, sso.allows)
   bridges()
   tray = createTray(electron, paths.asset('tray-icon.png'), actions)
   const { autoUpdater } = require('electron-updater')
@@ -268,6 +328,7 @@ function start() {
   app.on('before-quit', () => {
     quitting = true
     auth.cancel()
+    sso.cancel()
     clearTimeout(stableTimer)
     store.save({ started: null, crashes: [] })
   })
@@ -283,7 +344,8 @@ function start() {
   })
   contents.on('did-navigate-in-page', (event, url, main) => { if (main) remember(event, url) })
   contents.on('did-fail-load', (_, code, message, url, main) => {
-    if (main && code !== -3 && mode === 'remote' && trusted(url, origin(), shellURL)) showShell('offline')
+    if (main && code !== -3 && mode === 'remote' &&
+        (trusted(url, origin(), shellURL) || sso.allows(url))) showShell('offline')
   })
   contents.on('render-process-gone', (_, details) => {
     if (quitting || details.reason === 'clean-exit') return

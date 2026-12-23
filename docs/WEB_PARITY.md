@@ -31,6 +31,18 @@ Back and forward use the bracket keys with Command or Ctrl. Find uses Command or
 - Desktop negotiates English or Spanish and sets `Accept-Language` on workspace requests. Listen to `onLocaleChanged` or the window event `blasto:locale-change` for `en` or `es`. The preload also updates the document language. Apply the selected catalog in the web app without discarding open drafts.
 - `onThemeChanged` and `blasto:theme-change` supply `{ source, dark }` with the selected preference and effective appearance. Bridge subscriptions return unsubscribe functions.
 
+## Shared Blasto Core sign-in
+
+A workspace uses Blasto Core when `/api/auth/status` or `/api/auth/session` returns `sso_enabled: true` with `sso_login_url: "/api/auth/sso/login"`. Desktop reads the Core origin from the redirect of that URL and checks it against `/.well-known/openid-configuration`.
+
+- **Sign in with Blasto Core** in the File menu, the workspace's own sign-in link and `startOAuthFlow('core', 'loopback' | 'protocol')` open Core in the system browser with Authorization Code and PKCE S256. Other Blasto apps share the Core session in that browser. `onAuthCallback` is not called. Desktop reloads the workspace when sign-in finishes.
+- Core returns to `http://127.0.0.1:<port>/auth/callback` or `blasto-vibe://auth/callback`. GitHub and Cloudflare sign-in keep their `/callback` loopback path.
+- Desktop keeps the tokens in the main process, encrypted by the OS, and adds the access token as a Bearer header to workspace requests only. It renews the token when needed.
+- **Sign out of all Blasto apps** ends the Core session at `end_session_endpoint` with `id_token_hint`. Signing out in the web app does the same.
+- The window may show only `/authorize`, `/api/auth/sso/*` and `/logout` on that exact Core origin.
+
+Register a public client in Core with the ID `vibe-desktop`, the app `vibe` and the redirect URIs `http://127.0.0.1:*/auth/callback` and `blasto-vibe://auth/callback`. Without that client, sign-in opens inside the window and is not shared with other apps. To use another client or to fix the Core origin, set `ssoClientId` or `coreOrigin` in `settings.json` while the app is closed. Both return to their defaults when you connect to another workspace.
+
 ## Verification scope
 
 The route and API mappings follow the supplied web contract. Integration verification requires a deployed workspace with the matching callback and language handlers. Check both providers and transports, session restoration, unsaved edits during language changes, voice permissions, asset transfers and passkeys on each supported platform. Discovery remains optional for older v1 deployments.

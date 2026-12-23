@@ -18,16 +18,32 @@ function workspaceRequest(value, origin) {
   return !!url && ['https:', 'ws:', 'wss:'].includes(url.protocol) && 'https://' + url.host === origin
 }
 
-function syncHeaders(session, origin, language) {
+// Pages of other sites embedded in the workspace must not act with the Core token.
+function workspaceFrame({ resourceType, frame }, origin) {
+  if (resourceType === 'mainFrame' || !frame) return true
+  try { return frame.origin === origin } catch { return false }
+}
+
+function syncHeaders(session, origin, language, token = () => null) {
+  let sent
   session.webRequest.onBeforeSendHeaders((details, done) => {
     const headers = details.requestHeaders
-    if (workspaceRequest(details.url, origin())) {
-      for (const key of Object.keys(headers)) {
-        if (key.toLowerCase() === 'accept-language') delete headers[key]
-      }
-      headers['Accept-Language'] = acceptLanguage(language())
+    const authorization = Object.keys(headers).find(key => key.toLowerCase() === 'authorization')
+    if (!workspaceRequest(details.url, origin())) {
+      // A redirect must not carry the Core token to another origin.
+      if (sent && headers[authorization] === sent) delete headers[authorization]
+      return done({ requestHeaders: headers })
     }
-    return done({ requestHeaders: headers })
+    for (const key of Object.keys(headers)) {
+      if (key.toLowerCase() === 'accept-language') delete headers[key]
+    }
+    headers['Accept-Language'] = acceptLanguage(language())
+    function finish(value) {
+      if (value) headers.Authorization = sent = 'Bearer ' + value
+      return done({ requestHeaders: headers })
+    }
+    const value = authorization || !workspaceFrame(details, origin()) ? null : token()
+    return value instanceof Promise ? value.then(finish, () => finish(null)) : finish(value)
   })
 }
 
