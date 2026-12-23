@@ -15,7 +15,7 @@
     "lint:syntax": "node scripts/check-syntax.js",
     "test": "node --test test/*.test.js",
     "build": "electron-builder --publish never",
-    "release": "electron-builder --publish always"
+    "build:signed": "electron-builder --config electron-builder.signed.js --publish never"
   },
   "dependencies": {"electron-updater": "^6.6.2"},
   "devDependencies": {"electron": "^42.0.0", "electron-builder": "^26.0.12", "yaml": "^2.8.0"}

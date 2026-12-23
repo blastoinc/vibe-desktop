@@ -2,49 +2,152 @@ name: Desktop release
 on:
   push:
     tags: ['v*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - build/**
+      - electron-builder*
+      - package.json
+      - scripts/**
   workflow_dispatch:
+    inputs:
+      sign:
+        description: Sign the packages. Fails if signing credentials are missing.
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      sign: ${{ steps.plan.outputs.sign }}
+      draft: ${{ steps.plan.outputs.draft }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Choose signed or unsigned packages
+        id: plan
+        env:
+          SIGN: ${{ inputs.sign || false }}
+          DRAFT: ${{ github.event_name == 'push' && secrets.RELEASE_TOKEN != '' }}
+        run: |
+          if [[ "$DRAFT" == true ]]; then
+            if [[ "$GITHUB_REF_NAME" != "v$(jq -r .version package.json)" ]]; then
+              echo "::error::The tag must match the version in package.json."
+              exit 1
+            fi
+            SIGN=true # Release drafts are never unsigned.
+          fi
+          if [[ "$SIGN" == true && "$GITHUB_REF" != refs/heads/main && "$GITHUB_REF" != refs/tags/v* ]]; then
+            echo "::error::Sign only from main or a v* tag."
+            exit 1
+          fi
+          echo "sign=$SIGN" >> "$GITHUB_OUTPUT"
+          echo "draft=$DRAFT" >> "$GITHUB_OUTPUT"
+          echo "Signed packages: $SIGN. Draft release: $DRAFT." >> "$GITHUB_STEP_SUMMARY"
+
   package:
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
         os: [macos-latest, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      id-token: write # Azure login for Windows signing
+    env:
+      SIGN: ${{ needs.plan.outputs.sign }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
-      - run: npm run lint:syntax
-      - run: npm test
-      - name: Package installers
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && secrets.RELEASE_TOKEN || '' }}
-          CSC_LINK: ${{ runner.os == 'macOS' && secrets.MAC_CERTIFICATE || runner.os == 'Windows' && secrets.WIN_CERTIFICATE || '' }}
-          CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.MAC_PASSWORD || runner.os == 'Windows' && secrets.WIN_PASSWORD || '' }}
+      - name: Require signing credentials
+        if: env.SIGN == 'true'
+        env: &signing
+          CSC_LINK: ${{ runner.os == 'macOS' && secrets.MAC_CERTIFICATE || '' }}
+          CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.MAC_PASSWORD || '' }}
           APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
           APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
+          LINUX_GPG_PRIVATE_KEY: ${{ runner.os == 'Linux' && secrets.LINUX_GPG_PRIVATE_KEY || '' }}
+          LINUX_GPG_PASSPHRASE: ${{ runner.os == 'Linux' && secrets.LINUX_GPG_PASSPHRASE || '' }}
+          LINUX_GPG_FINGERPRINT: ${{ vars.LINUX_GPG_FINGERPRINT }}
+          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          AZURE_CERTIFICATE_PROFILE: ${{ vars.AZURE_CERTIFICATE_PROFILE }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          AZURE_SIGNER_NAME: ${{ runner.os == 'Windows' && secrets.AZURE_SIGNER_NAME || '' }}
+        run: node scripts/signing.js
+      - run: npm install --no-audit --no-fund
+      - run: npm run lint:syntax
+      - run: npm test
+
+      - name: Build unsigned packages
+        if: env.SIGN != 'true'
+        run: npm run build
+
+      - name: Build signed packages
+        if: env.SIGN == 'true' && runner.os != 'Windows'
+        env: *signing
+        run: npm run build:signed
+      - name: Verify Developer ID signatures and notarization
+        if: env.SIGN == 'true' && runner.os == 'macOS'
+        shell: bash
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          if [[ -n "$GH_TOKEN" ]]; then
-            [[ "$GITHUB_REF_NAME" == "v$(node -p "require('./package.json').version")" ]]
-            if [[ "$RUNNER_OS" != Linux ]]; then
-              : "${CSC_LINK:?Missing certificate}" "${CSC_KEY_PASSWORD:?Missing signing password}"
-            fi
-            if [[ "$RUNNER_OS" == macOS ]]; then
-              : "${APPLE_ID:?}" "${APPLE_TEAM_ID:?}" "${APPLE_APP_SPECIFIC_PASSWORD:?}"
-            fi
-            npm run release
-          else
-            if [[ -z "$CSC_LINK" ]]; then
-              unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_TEAM_ID APPLE_APP_SPECIFIC_PASSWORD
-            fi
-            npm run build # electron-builder --publish never
-          fi
+          for app in dist/mac*/*.app; do
+            codesign --verify --deep --strict --verbose=2 "$app"
+            details=$(codesign --display --verbose=2 "$app" 2>&1)
+            grep -F 'Authority=Developer ID Application: ' <<< "$details"
+            grep -Fx "TeamIdentifier=$APPLE_TEAM_ID" <<< "$details"
+            xcrun stapler validate "$app"
+            spctl --assess --type execute --verbose "$app"
+          done
+
+      - name: Build the Windows app before signing
+        if: env.SIGN == 'true' && runner.os == 'Windows'
+        shell: bash
+        env: *signing
+        run: WINDOWS_SIGNING_STAGE=app npm run build:signed
+      - name: Log in to Azure
+        if: env.SIGN == 'true' && runner.os == 'Windows'
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3
+        env:
+          AZURE_CORE_OUTPUT: none
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign the Windows app
+        if: env.SIGN == 'true' && runner.os == 'Windows'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2
+        with:
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_CERTIFICATE_PROFILE }}
+          files-folder: ${{ github.workspace }}\dist\win-unpacked
+          files-folder-filter: exe
+          files-folder-recurse: true
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          exclude-environment-credential: true
+          exclude-azure-cli-credential: false
+      - name: Build and sign the Windows installer
+        if: env.SIGN == 'true' && runner.os == 'Windows'
+        shell: pwsh
+        env: *signing
+        run: |
+          Remove-Item dist/*.exe, dist/*.blockmap, dist/latest*.yml
+          npm run build:signed -- --win --prepackaged dist/win-unpacked
+          if ($LASTEXITCODE) { throw 'The installer build failed.' }
+          ./scripts/verify-windows.ps1 -Path (Get-ChildItem dist -Filter *.exe -Recurse).FullName
+
       - uses: actions/upload-artifact@v4
         with:
           name: Blasto-Vibe-${{ matrix.os }}
@@ -55,5 +158,29 @@ jobs:
             dist/*.exe
             dist/*.AppImage
             dist/*.deb
+            dist/*.asc
             dist/*.blockmap
             dist/latest*.yml
+
+  draft:
+    needs: [plan, package]
+    if: needs.plan.outputs.draft == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Create the internal draft release
+        working-directory: installers
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          sums="Blasto-Vibe-Desktop-${GITHUB_REF_NAME#v}-SHA256SUMS.txt"
+          sha256sum -- * > "$RUNNER_TEMP/$sums"
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::A release for $GITHUB_REF_NAME already exists. Delete the draft before running again."
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" ./* "$RUNNER_TEMP/$sums" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --draft --title "${GITHUB_REF_NAME#v}"
