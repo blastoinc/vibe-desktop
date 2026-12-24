@@ -38,11 +38,12 @@ if (location.protocol === 'file:') Object.assign(api, {
 if (process.isMainFrame) contextBridge.exposeInMainWorld('blastoDesktop', api)
 
 function applyTheme(theme) {
-  if (!document?.documentElement || !theme) return
+  if (typeof document === 'undefined' || !document.documentElement || !theme) return
   const preference = ['system', 'light', 'dark'].includes(theme.preference || theme.source)
     ? (theme.preference || theme.source) : 'system'
   const dark = typeof theme.dark === 'boolean' ? theme.dark
-    : preference === 'dark' || (preference === 'system' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches)
+    : preference === 'dark' || (preference === 'system' && typeof window !== 'undefined' &&
+      !!window.matchMedia?.('(prefers-color-scheme: dark)').matches)
   document.documentElement.dataset.theme = preference
   document.documentElement.dataset.module = 'vibe'
   document.documentElement.dataset.desktopTheme = dark ? 'dark' : 'light'
