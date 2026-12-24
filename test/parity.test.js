@@ -2,7 +2,9 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { EventEmitter } = require('node:events')
 const { systemLanguage, acceptLanguage, syncHeaders, workspaceRequest, themePayload } = require('../src/main/sync')
-const { callback, parseAuthCallback, startLoopbackAuth, authentication } = require('../src/main/auth')
+const { callback, parseAuthCallback, startLoopbackAuth, authentication, callbackPage } = require('../src/main/auth')
+const { canvas, preference, profileTheme } = require('../src/shared/theme')
+const fs = require('node:fs')
 const { sanitizeFilename, downloads } = require('../src/main/downloads')
 const { contextMenu } = require('../src/main/context-menu')
 const { deepLink, views } = require('../src/main/deep-links')
@@ -39,7 +41,10 @@ test('language negotiation, fallback and live origin-scoped headers', () => {
 test('theme payload tracks the effective OS appearance and preference', () => {
   for (const source of ['light', 'dark', 'system']) {
     const dark = source !== 'light'
-    assert.deepEqual(themePayload({ themeSource: source, shouldUseDarkColors: dark }), { source, dark })
+    assert.deepEqual(themePayload({ themeSource: source, shouldUseDarkColors: dark }),
+      { source, preference: source, dark })
+    assert.deepEqual(themePayload({ themeSource: 'system', shouldUseDarkColors: dark }, source),
+      { source, preference: source, dark })
   }
 })
 
@@ -128,4 +133,36 @@ test('download names, localized notices, reveal and context menu', () => {
     assert.deepEqual(items.slice(2).map(item => item.label),
       ['cut', 'copy', 'paste', 'pasteAndMatchStyle', 'selectAll', 'copyLink'].map(key => t(key)))
   }
+})
+
+test('locked 06/03 tokens, preference sanitization and profile sync', async () => {
+  assert.equal(preference('dark'), 'dark')
+  assert.equal(preference('purple'), 'system')
+  assert.equal(canvas(false), '#F8F7FC')
+  assert.equal(canvas(true), '#141318')
+  const tokens = fs.readFileSync('src/renderer/tokens.css', 'utf8')
+  for (const value of ['#F8F7FC', '#141318', '#7C3AED', '#FF785A', '#0D9488', '#34D399',
+    'Outfit', 'Geist', '11px', '16px', '20px', '999px']) {
+    assert.ok(tokens.includes(value), value)
+  }
+  assert.equal(spec.theme.default, 'system')
+  assert.deepEqual(spec.theme.preference, ['system', 'light', 'dark'])
+  const calls = []
+  const remote = await profileTheme(async (url, options) => {
+    calls.push([url, options.method || 'GET', options.headers.Authorization, options.body])
+    return { ok: true, json: async () => ({ theme_preference: options.method === 'PUT' ? 'dark' : 'light' }) }
+  }, origin, 'token', undefined)
+  assert.equal(remote, 'light')
+  assert.equal(await profileTheme(async (url, options) => {
+    calls.push([url, options.method, options.body])
+    return { ok: true, json: async () => ({ theme_preference: 'dark' }) }
+  }, origin, 'token', 'dark'), 'dark')
+  assert.equal(calls[0][0], origin + '/api/profile/theme')
+  assert.equal(calls[0][2], 'Bearer token')
+  assert.equal(await profileTheme(async () => ({ ok: false }), origin), null)
+  assert.equal(await profileTheme(async () => { throw new Error('offline') }, origin), null)
+  const page = callbackPage('en', true, 'dark')
+  assert.match(page, /data-theme="dark"/)
+  assert.match(page, /#141318/)
+  assert.match(page, /Sign-in received/)
 })

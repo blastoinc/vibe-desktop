@@ -89,6 +89,10 @@ test('v5 contract, builder targets, provider, protocol and CI', () => {
   }
   assert.deepEqual(spec.workspace.capabilities, require('../src/main/discovery').capabilities)
   assert.equal(spec.workspace.defaultUrl, require('../src/main/store').DEFAULT)
+  assert.deepEqual(spec.theme.preference, ['system', 'light', 'dark'])
+  assert.equal(spec.theme.light, 'Concept 06 Iridescent Horizon')
+  assert.equal(spec.theme.dark, 'Concept 03 Dusk Atelier')
+  assert.ok(fs.existsSync('spec/service.blastospec'))
   for (const name of ['ci', 'release']) {
     const workflow = read('.github/workflows/' + name + '.yml')
     assert.ok(parse(workflow).jobs)

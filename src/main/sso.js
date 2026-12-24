@@ -109,7 +109,7 @@ async function exchange(request, grant, fields) {
 }
 
 // origin returns null while the app must not use the workspace.
-function ssoManager({ origin, settings, language, request, open, vault, changed, done, ended = () => {} }) {
+function ssoManager({ origin, settings, language, theme = () => 'system', request, open, vault, changed, done, ended = () => {} }) {
   let found, flow, refreshing
   let session = vault.read()
   if (!['workspace', 'issuer', 'clientId', 'tokenUrl', 'sub', 'access', 'idToken'].every(key => text(session?.[key])) ||
@@ -180,7 +180,7 @@ function ssoManager({ origin, settings, language, request, open, vault, changed,
         return true
       }
       if (transport === 'loopback') {
-        const listener = await startLoopbackAuth({ state, language, receive: attempt.complete, core: true })
+        const listener = await startLoopbackAuth({ state, language, theme, receive: attempt.complete, core: true })
         redirectUri = listener.redirectUri
         close = listener.close
       }

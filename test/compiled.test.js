@@ -14,7 +14,8 @@ const code = 'x'.repeat(200)
 const compiled = {
   'preload-switcher.js': code, 'renderer/switcher.html': '<p>', 'renderer/switcher.js': code, 'renderer/switcher.css': code,
   'main.js': code, 'preload.js': code, 'preload-find.js': code,
-  'renderer/shell.html': '<p>', 'renderer/shell.js': code, 'renderer/shell.css': code, 'renderer/find.html': '<p>'
+  'renderer/shell.html': '<p>', 'renderer/shell.js': code, 'renderer/shell.css': code,
+  'renderer/find.html': '<p>', 'renderer/find.css': code
 }
 const packaged = {
   ...Object.fromEntries(['command-center', 'core', 'vibe', 'pulse', 'bots', 'admin'].map(id => ['assets/repo-icons/' + id + '.svg', 'svg'])),

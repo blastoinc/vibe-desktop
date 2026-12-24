@@ -45,6 +45,8 @@
   "system": "System",
   "dark": "Dark",
   "light": "Light",
+  "themeSaved": "Appearance saved",
+  "themeLocal": "Appearance saved on this device.",
   "workspace": "Workspace URL",
   "first": "Welcome to Blasto Vibe",
   "intro": "Connect to your team’s workspace to get started.",

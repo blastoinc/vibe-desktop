@@ -1,4 +1,4 @@
-const { languageMenu } = require('./menu')
+const { languageMenu, themeMenu } = require('./menu')
 function createTray({ Tray, Menu, nativeImage }, path, actions) {
   const icon = nativeImage.createFromPath(path)
   const tray = new Tray(process.platform === 'darwin' ? icon.resize({ width: 18 }) : icon)
@@ -9,7 +9,8 @@ function createTray({ Tray, Menu, nativeImage }, path, actions) {
     const item = name => ({ label: t(name), click: actions[name] })
     tray.setContextMenu(Menu.buildFromTemplate([
       { label, enabled: false }, item('open'), item('launcher'), item('ideas'), item('settings'),
-      languageMenu(t, state, actions.language), { type: 'separator' }, item('quit')
+      languageMenu(t, state, actions.language), themeMenu(t, state, actions.theme),
+      { type: 'separator' }, item('quit')
     ]))
   }
 }
