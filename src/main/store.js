@@ -1,5 +1,6 @@
 const fs = require('node:fs')
 const { workspaceOrigin: workspace, workspace: httpsOrigin } = require('./security')
+const { preference } = require('../shared/theme')
 const DEFAULT = 'https://vibe.blasto.dev'
 const CLIENT_ID = 'vibe-desktop'
 const pick = (list, value) => list.includes(value) ? value : list[0]
@@ -18,7 +19,8 @@ function migrate(raw = {}) {
     coreOrigin: httpsOrigin(raw.coreOrigin),
     ssoClientId: typeof raw.ssoClientId === 'string' && /^[A-Za-z0-9][\w.-]{0,99}$/.test(raw.ssoClientId)
       ? raw.ssoClientId : CLIENT_ID,
-    theme: pick(['system', 'light', 'dark'], raw.theme),
+    theme: preference(raw.theme_preference ?? raw.theme),
+    theme_preference: preference(raw.theme_preference ?? raw.theme),
     language: pick(['auto', 'en', 'es'], raw.language),
     bounds: valid && bounds.width >= 720 && bounds.height >= 540
       ? { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height } : undefined,
@@ -45,7 +47,10 @@ function createStore(file) {
   }
   let state = migrate(raw)
   function save(patch) {
-    const next = migrate({ ...state, ...patch })
+    const chosen = patch && (patch.theme_preference ?? patch.theme)
+    const next = migrate({ ...state, ...patch, ...(chosen !== undefined && {
+      theme: preference(chosen), theme_preference: preference(chosen)
+    }) })
     fs.writeFileSync(file + '.tmp', JSON.stringify(next), { mode: 0o600 })
     fs.renameSync(file + '.tmp', file)
     state = next

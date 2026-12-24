@@ -133,7 +133,8 @@ document.addEventListener('click', event => {
 bridge.onJump(() => show(true))
 bridge.onApps(model => {
   document.documentElement.lang = model.language
-  document.documentElement.dataset.theme = model.dark ? 'dark' : 'light'
+  document.documentElement.dataset.theme = ['system', 'light', 'dark'].includes(model.preference)
+    ? model.preference : model.dark ? 'dark' : 'light'
   const key = JSON.stringify([model.apps, model.language, model.suspended])
   if (key === lastModel) return
   lastModel = key

@@ -1,4 +1,5 @@
 const { locales, negotiate } = require('../shared/i18n')
+const { payload } = require('../shared/theme')
 const { parse, workspaceOrigin } = require('./security')
 
 function systemLanguage(app, preference) {
@@ -49,8 +50,8 @@ function syncHeaders(session, origin, language, token = () => null, observe = ()
   })
 }
 
-function themePayload(theme) {
-  return { source: theme.themeSource, dark: theme.shouldUseDarkColors }
+function themePayload(theme, value) {
+  return payload(theme, value)
 }
 
 module.exports = { systemLanguage, acceptLanguage, workspaceRequest, syncHeaders, themePayload }

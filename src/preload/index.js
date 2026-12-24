@@ -26,7 +26,7 @@ const api = {
 if (location.protocol === 'file:') Object.assign(api, {
   /** Returns the localized shell model and recent items. */
   state: () => ipcRenderer.invoke('state'),
-  /** @param {'theme'|'language'} key @param {string} value */
+  /** @param {'theme'|'theme_preference'|'language'} key @param {string} value */
   preference: (key, value) => ipcRenderer.invoke('preference', key, value),
   /** @param {string} origin @param {boolean} connect */
   probe: (origin, connect) => ipcRenderer.invoke('probe', origin, connect),
@@ -37,7 +37,25 @@ if (location.protocol === 'file:') Object.assign(api, {
 })
 if (process.isMainFrame) contextBridge.exposeInMainWorld('blastoDesktop', api)
 
+function applyTheme(theme) {
+  if (typeof document === 'undefined' || !document.documentElement || !theme) return
+  const preference = ['system', 'light', 'dark'].includes(theme.preference || theme.source)
+    ? (theme.preference || theme.source) : 'system'
+  const dark = typeof theme.dark === 'boolean' ? theme.dark
+    : preference === 'dark' || (preference === 'system' && typeof window !== 'undefined' &&
+      !!window.matchMedia?.('(prefers-color-scheme: dark)').matches)
+  document.documentElement.dataset.theme = preference
+  document.documentElement.dataset.module = 'vibe'
+  document.documentElement.dataset.desktopTheme = dark ? 'dark' : 'light'
+  try { localStorage.setItem('blasto.theme_preference', preference) } catch {}
+  try { localStorage.setItem('blasto_theme_preference', preference) } catch {}
+}
+
 if (process.isMainFrame && ['https:', 'http:'].includes(location.protocol)) {
+  let cached
+  try { cached = localStorage.getItem('blasto.theme_preference') || localStorage.getItem('blasto_theme_preference') } catch {}
+  const initial = cached || process.argv?.find?.(value => value.startsWith('--blasto-theme='))?.slice(15)
+  applyTheme({ preference: initial, source: initial })
   if (window.addEventListener) window.addEventListener('blasto:entitlements-change', event => {
     const revision = event.detail?.revision
     if (Number.isSafeInteger(revision)) ipcRenderer.invoke('entitlement-revision', revision).catch(() => {})
@@ -53,7 +71,7 @@ if (process.isMainFrame && ['https:', 'http:'].includes(location.protocol)) {
     window.dispatchEvent(new CustomEvent('blasto:locale-change', { detail: language }))
   })
   api.onThemeChanged(theme => {
-    document.documentElement.dataset.desktopTheme = theme.dark ? 'dark' : 'light'
+    applyTheme(theme)
     window.dispatchEvent(new CustomEvent('blasto:theme-change', { detail: theme }))
   })
 }

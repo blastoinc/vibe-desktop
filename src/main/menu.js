@@ -5,6 +5,13 @@ function languageMenu(t, state, set) {
   })) }
 }
 
+function themeMenu(t, state, set) {
+  const current = state.theme_preference || state.theme
+  return { label: t('theme'), submenu: ['system', 'light', 'dark'].map(theme => ({
+    label: t(theme), type: 'radio', checked: current === theme, click: () => set(theme)
+  })) }
+}
+
 function menu({ Menu, t, state, actions, sso = false, multiple = false }) {
   const mac = process.platform === 'darwin'
   const role = (role, key = role) => ({ role, label: t(key) })
@@ -22,7 +29,8 @@ function menu({ Menu, t, state, actions, sso = false, multiple = false }) {
       ...Object.keys(views).map((key, index) => item(key, 'CmdOrCtrl+' + (index + 1)))
     ]),
     group('view', [item('find', 'CmdOrCtrl+F'), item('reload', 'CmdOrCtrl+R'), item('forceReload', 'CmdOrCtrl+Shift+R'),
-      role('zoomIn'), role('zoomOut'), role('resetZoom'), role('togglefullscreen', 'fullscreen'), languageMenu(t, state, actions.language)]),
+      role('zoomIn'), role('zoomOut'), role('resetZoom'), role('togglefullscreen', 'fullscreen'),
+      languageMenu(t, state, actions.language), themeMenu(t, state, actions.theme)]),
     group('window', [role('minimize'), item('open')]),
     group('help', [item('documentation', 'F1'), item('helpAssistant', 'CmdOrCtrl+Shift+H'),
       { type: 'separator' }, item('update'), ...mac ? [] : [role('about')]])
@@ -30,4 +38,4 @@ function menu({ Menu, t, state, actions, sso = false, multiple = false }) {
   if (mac) template.unshift({ label: t('appName'), submenu: [role('about'), role('hide'), quit] })
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
-module.exports = { menu, languageMenu }
+module.exports = { menu, languageMenu, themeMenu }

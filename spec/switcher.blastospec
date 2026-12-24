@@ -19,7 +19,7 @@
     "src/main/switcher.js", "src/main/switcher-view.js", "src/main/index.js", "src/main/security.js",
     "src/main/sso.js", "src/main/sync.js", "src/main/store.js", "src/main/discovery.js", "src/main/deep-links.js",
     "src/main/menu.js", "src/main/find.js", "src/main/paths.js", "src/preload/index.js", "src/preload/switcher.js",
-    "src/renderer/shell.html", "src/renderer/shell.css", "src/renderer/switcher.html", "src/renderer/switcher.js", "src/renderer/switcher.css",
+    "src/renderer/tokens.css", "src/renderer/shell.html", "src/renderer/shell.css", "src/renderer/switcher.html", "src/renderer/switcher.js", "src/renderer/switcher.css",
     "src/shared/locales/en.json", "src/shared/locales/es.json", "assets/repo-icons/*.svg",
     "electron-builder.yml", "scripts/bundle-app.js", "scripts/verify-compiled.js",
     "spec/service.json", "spec/i18n.json", "test/compiled.test.js", "test/switcher.test.js"

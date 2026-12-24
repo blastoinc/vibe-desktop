@@ -14,6 +14,7 @@ const { updates } = require('./updater')
 const { catalogs, translator, dateTime } = require('../shared/i18n')
 
 const { systemLanguage, acceptLanguage, syncHeaders, themePayload } = require('./sync')
+const { applyNative, canvas, preference, profileTheme } = require('../shared/theme')
 const { authentication, parseAuthCallback } = require('./auth')
 const { loginPath, createRequest, ssoManager } = require('./sso')
 const { downloads } = require('./downloads')
@@ -61,8 +62,24 @@ function syncWindow() {
   switcher?.render()
   if ((mode !== 'remote' && local()) || active()) {
     contents.send('locale', language)
-    contents.send('theme', themePayload(nativeTheme))
+    contents.send('theme', themePayload(nativeTheme, state().theme_preference))
   }
+}
+
+function paint() {
+  applyNative(nativeTheme, state().theme_preference)
+  const color = canvas(nativeTheme.shouldUseDarkColors)
+  if (win && !win.isDestroyed()) win.setBackgroundColor(color)
+  return color
+}
+
+async function workspaceTheme(value) {
+  if (!client || !state().configured || state().recovery) return null
+  const source = origin()
+  let token = null
+  try { token = await sso.token() } catch { token = null }
+  const remote = await profileTheme((url, options) => client.fetch(url, options), source, token, value)
+  return source === origin() ? remote : null
 }
 
 function updateMenu() {
@@ -73,7 +90,7 @@ function refresh() {
   const data = state()
   language = systemLanguage(app, data.language)
   t = translator(language)
-  nativeTheme.themeSource = data.theme
+  paint()
   syncWindow()
   updateMenu()
   tray(t, data, mode === 'remote' ? 'online' : mode === 'offline' ? 'offline' : data.recovery ? 'safe' : 'local')
@@ -200,6 +217,11 @@ const actions = {
   language: language => {
     store.save({ language })
     refresh()
+  },
+  theme: value => {
+    store.save({ theme: value, theme_preference: value })
+    refresh()
+    workspaceTheme(preference(value)).catch(() => {})
   }
 }
 
@@ -230,13 +252,17 @@ function bridges() {
     }, dateTime(language, Date.now()))
   })
   function model() {
-    const { workspace, theme, language: preference, recentWorkspaces, projects } = state()
-    return { workspace, theme, preference, recentWorkspaces, projects, mode, language, messages: catalogs[language] }
+    const { workspace, theme, theme_preference, language: preference, recentWorkspaces, projects } = state()
+    return { workspace, theme, theme_preference, preference, recentWorkspaces, projects, mode, language, messages: catalogs[language] }
   }
-  handle('state', true, model)
-  handle('preference', true, (key, value) => {
-    if ((key === 'theme' && ['system', 'light', 'dark'].includes(value)) ||
-        (key === 'language' && ['auto', 'en', 'es'].includes(value))) store.save({ [key]: value })
+  handle('preference', true, async (key, value) => {
+    if ((key === 'theme' || key === 'theme_preference') && ['system', 'light', 'dark'].includes(value)) {
+      store.save({ theme: value, theme_preference: value })
+      refresh()
+      const remote = await workspaceTheme(value)
+      return { ...model(), synced: remote === null ? undefined : remote === value }
+    }
+    if (key === 'language' && ['auto', 'en', 'es'].includes(value)) store.save({ language: value })
     refresh()
     return model()
   })
@@ -286,7 +312,8 @@ function start() {
   const partition = 'persist:blasto-vibe'
   const persistent = client = session.fromPartition(partition)
   sso = ssoManager({
-    origin: ssoOrigin, settings: state, language: () => language, request: createRequest(electron.net),
+    origin: ssoOrigin, settings: state, language: () => language, theme: () => state().theme_preference,
+    request: createRequest(electron.net),
     open: url => shell.openExternal(url), changed: refresh,
     vault: createVault(path.join(app.getPath('userData'), 'core-session'), electron.safeStorage),
     ended: () => switcher?.clear(),
@@ -312,18 +339,23 @@ function start() {
   const restored = bounds && screen.getAllDisplays().some(({ workArea: a }) =>
     bounds.x >= a.x && bounds.y >= a.y && bounds.x < a.x + a.width - 80 && bounds.y < a.y + a.height - 40)
   const { width, height, x, y } = restored ? bounds : { width: 1180, height: 800 }
+  const backgroundColor = paint()
   win = new BrowserWindow({
     width, height, x, y, minWidth: 720, minHeight: 540, icon: paths.asset('icon-256.png'),
-    backgroundColor: '#f7f6f2',
+    backgroundColor,
     webPreferences: preferences
   })
-  const view = new electron.WebContentsView({ webPreferences: { ...preferences, partition, preload: paths.preload } })
+  const view = new electron.WebContentsView({ webPreferences: {
+    ...preferences, partition, preload: paths.preload,
+    additionalArguments: ['--blasto-theme=' + state().theme_preference]
+  } })
   contents = view.webContents
   switcher = switcherView(electron, win, view, persistent, ssoOrigin, () => ({
-    language, messages: catalogs[language], dark: nativeTheme.shouldUseDarkColors
+    language, messages: catalogs[language], dark: nativeTheme.shouldUseDarkColors,
+    preference: state().theme_preference
   }), updateMenu, () => sso.signOut())
-  find = finder(electron, win, () => catalogs[language], contents)
-  auth = authentication({ origin, active, language: () => language, confirm, focus,
+  find = finder(electron, win, () => catalogs[language], contents, () => canvas(nativeTheme.shouldUseDarkColors))
+  auth = authentication({ origin, active, language: () => language, theme: () => state().theme_preference, confirm, focus,
     open: url => shell.openExternal(url) })
   win.on('page-title-updated', event => event.preventDefault())
   contents.on('did-start-navigation', (event, details, inPlace, main) => {
@@ -342,6 +374,12 @@ function start() {
     if (active()) {
       sso.find().catch(() => {})
       switcher.refresh()
+      workspaceTheme().then(remote => {
+        if (remote && remote !== state().theme_preference) {
+          store.save({ theme: remote, theme_preference: remote })
+          refresh()
+        }
+      }).catch(() => {})
     }
     if (initialToken && active()) {
       auth.receive(initialToken)
@@ -353,8 +391,11 @@ function start() {
     electron.Menu.buildFromTemplate(contextMenu(t, contents, params, electron.clipboard)).popup({ window: win })
   })
   nativeTheme.on('updated', () => {
+    paint()
     switcher.render()
-    if (!win.isDestroyed() && (local() || active())) contents.send('theme', themePayload(nativeTheme))
+    if (!win.isDestroyed() && (local() || active())) {
+      contents.send('theme', themePayload(nativeTheme, state().theme_preference))
+    }
   })
   guard(contents, origin, shellURL, url => shell.openExternal(url), receive, url => {
     if (!active()) return false
