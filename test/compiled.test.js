@@ -12,10 +12,12 @@ const { scripts } = require('../package.json')
 
 const code = 'x'.repeat(200)
 const compiled = {
+  'preload-switcher.js': code, 'renderer/switcher.html': '<p>', 'renderer/switcher.js': code, 'renderer/switcher.css': code,
   'main.js': code, 'preload.js': code, 'preload-find.js': code,
   'renderer/shell.html': '<p>', 'renderer/shell.js': code, 'renderer/shell.css': code, 'renderer/find.html': '<p>'
 }
 const packaged = {
+  ...Object.fromEntries(['command-center', 'core', 'vibe', 'pulse', 'bots', 'admin'].map(id => ['assets/repo-icons/' + id + '.svg', 'svg'])),
   ...Object.fromEntries(Object.entries(compiled).map(([name, content]) => ['dist-app/' + name, content])),
   'package.json': '{"main":"dist-app/main.js"}', 'assets/icon-256.png': 'png', 'assets/tray-icon.png': 'png'
 }
@@ -117,7 +119,7 @@ test('packages ship the bundle and workflows verify it', () => {
 })
 
 test('development paths resolve to source files', () => {
-  for (const file of [paths.shell, paths.find, paths.preload, paths.findPreload, paths.asset('tray-icon.png')]) {
+  for (const file of [paths.switcher, paths.switcherPreload, paths.shell, paths.find, paths.preload, paths.findPreload, paths.asset('tray-icon.png')]) {
     assert.ok(fs.existsSync(file), file)
   }
 })

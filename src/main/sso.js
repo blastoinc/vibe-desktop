@@ -109,7 +109,7 @@ async function exchange(request, grant, fields) {
 }
 
 // origin returns null while the app must not use the workspace.
-function ssoManager({ origin, settings, language, request, open, vault, changed, done }) {
+function ssoManager({ origin, settings, language, request, open, vault, changed, done, ended = () => {} }) {
   let found, flow, refreshing
   let session = vault.read()
   if (!['workspace', 'issuer', 'clientId', 'tokenUrl', 'sub', 'access', 'idToken'].every(key => text(session?.[key])) ||
@@ -122,6 +122,7 @@ function ssoManager({ origin, settings, language, request, open, vault, changed,
   function save(next) {
     session = next
     vault.save(next)
+    if (!next) ended()
   }
   function cancel() {
     flow?.close()

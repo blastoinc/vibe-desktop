@@ -37,7 +37,11 @@ if (location.protocol === 'file:') Object.assign(api, {
 })
 if (process.isMainFrame) contextBridge.exposeInMainWorld('blastoDesktop', api)
 
-if (process.isMainFrame && location.protocol === 'https:') {
+if (process.isMainFrame && ['https:', 'http:'].includes(location.protocol)) {
+  if (window.addEventListener) window.addEventListener('blasto:entitlements-change', event => {
+    const revision = event.detail?.revision
+    if (Number.isSafeInteger(revision)) ipcRenderer.invoke('entitlement-revision', revision).catch(() => {})
+  })
   subscribe('open-help', hash => {
     if (hash !== '#help/docs' && hash !== '#help/assistant') return
     if (location.hash === hash) {

@@ -14,10 +14,11 @@ function esbuild(...args) {
 
 fs.rmSync(output, { recursive: true, force: true })
 // Runtime dependencies and the locale catalogs are bundled into main.js.
-esbuild('main=src/main/index.js', 'preload=src/preload/index.js', 'preload-find=src/preload/find.js',
+esbuild('preload-switcher=src/preload/switcher.js', 'main=src/main/index.js', 'preload=src/preload/index.js', 'preload-find=src/preload/find.js',
   '--platform=node', '--format=cjs', '--external:electron', '--outdir=dist-app')
-esbuild('shell=src/renderer/shell.js', 'shell=src/renderer/shell.css',
+esbuild('switcher=src/renderer/switcher.js', 'switcher=src/renderer/switcher.css',
+  'shell=src/renderer/shell.js', 'shell=src/renderer/shell.css',
   '--platform=browser', '--format=iife', '--outdir=dist-app/renderer')
-for (const name of ['shell.html', 'find.html']) {
+for (const name of ['switcher.html', 'shell.html', 'find.html']) {
   fs.copyFileSync(path.join(root, 'src/renderer', name), path.join(output, 'renderer', name))
 }

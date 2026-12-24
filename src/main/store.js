@@ -1,5 +1,5 @@
 const fs = require('node:fs')
-const { workspace } = require('./security')
+const { workspaceOrigin: workspace, workspace: httpsOrigin } = require('./security')
 const DEFAULT = 'https://vibe.blasto.dev'
 const CLIENT_ID = 'vibe-desktop'
 const pick = (list, value) => list.includes(value) ? value : list[0]
@@ -15,7 +15,7 @@ function migrate(raw = {}) {
   return {
     version: 2, workspace: origin || DEFAULT, configured: Boolean(origin && (raw.configured ?? raw.version !== 2)),
     // Optional Core sign-in settings. Without coreOrigin the workspace names its Core.
-    coreOrigin: workspace(raw.coreOrigin),
+    coreOrigin: httpsOrigin(raw.coreOrigin),
     ssoClientId: typeof raw.ssoClientId === 'string' && /^[A-Za-z0-9][\w.-]{0,99}$/.test(raw.ssoClientId)
       ? raw.ssoClientId : CLIENT_ID,
     theme: pick(['system', 'light', 'dark'], raw.theme),

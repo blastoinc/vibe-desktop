@@ -1,4 +1,4 @@
-const { workspace } = require('./security')
+const { workspaceOrigin: workspace } = require('./security')
 const capabilities = ['workspace', 'vcs', 'ideas', 'planning', 'context', 'collaboration'].map(name => 'vibe.' + name + '.v1')
 
 async function discover(origin, request = fetch, headers = {}) {

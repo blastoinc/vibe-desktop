@@ -1,3 +1,4 @@
+const { openOrigin } = require('./switcher')
 const { parseAuthCallback } = require('./auth')
 const helpRoutes = Object.freeze({ documentation: '/#help/docs', helpAssistant: '/#help/assistant' })
 const views = { home: '/', allProjects: '/projects', ideas: '/ideas', worksheets: '/worksheets',
@@ -37,7 +38,7 @@ function deepLink(value) {
 
 function register(app, receive, focus) {
   const argv = args => {
-    const link = args.find(arg => deepLink(arg) || parseAuthCallback(arg))
+    const link = args.find(arg => openOrigin(arg) || deepLink(arg) || parseAuthCallback(arg))
     if (link) receive(link)
   }
   app.on('open-url', (event, url) => { event.preventDefault(); receive(url) })

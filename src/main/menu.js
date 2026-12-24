@@ -5,14 +5,15 @@ function languageMenu(t, state, set) {
   })) }
 }
 
-function menu({ Menu, t, state, actions, sso = false }) {
+function menu({ Menu, t, state, actions, sso = false, multiple = false }) {
   const mac = process.platform === 'darwin'
   const role = (role, key = role) => ({ role, label: t(key) })
   const item = (key, accelerator) => ({ label: t(key), accelerator, click: actions[key] })
   const group = (key, submenu) => ({ label: t(key), submenu })
   const quit = item('quit', 'CmdOrCtrl+Q')
   const template = [
-    group('file', [item('launcher', 'CmdOrCtrl+K'), item('ideas', 'CmdOrCtrl+Shift+I'),
+    group('file', [item('launcher', multiple ? undefined : 'CmdOrCtrl+K'),
+      ...multiple ? [item('switcher_shortcut_hint', 'CmdOrCtrl+K')] : [], item('ideas', 'CmdOrCtrl+Shift+I'),
       item('settings', 'CmdOrCtrl+,'),
       ...sso ? [item('ssoSignIn'), item('ssoSignOut')] : [], role('close'), ...mac ? [] : [quit]]),
     group('edit', ['undo', 'redo', 'cut', 'copy', 'paste', 'pasteAndMatchStyle', 'selectAll'].map(name => role(name))),
@@ -20,7 +21,7 @@ function menu({ Menu, t, state, actions, sso = false }) {
       item('back', 'CmdOrCtrl+['), item('forward', 'CmdOrCtrl+]'),
       ...Object.keys(views).map((key, index) => item(key, 'CmdOrCtrl+' + (index + 1)))
     ]),
-    group('view', [item('find', 'CmdOrCtrl+F'), role('reload'), role('forceReload'),
+    group('view', [item('find', 'CmdOrCtrl+F'), item('reload', 'CmdOrCtrl+R'), item('forceReload', 'CmdOrCtrl+Shift+R'),
       role('zoomIn'), role('zoomOut'), role('resetZoom'), role('togglefullscreen', 'fullscreen'), languageMenu(t, state, actions.language)]),
     group('window', [role('minimize'), item('open')]),
     group('help', [item('documentation', 'F1'), item('helpAssistant', 'CmdOrCtrl+Shift+H'),

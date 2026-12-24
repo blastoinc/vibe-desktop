@@ -2,9 +2,11 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { parseArgs } = require('node:util')
 
-const COMPILED = ['main.js', 'preload.js', 'preload-find.js',
+const icons = ['command-center', 'core', 'vibe', 'pulse', 'bots', 'admin'].map(id => 'assets/repo-icons/' + id + '.svg')
+const COMPILED = ['preload-switcher.js', 'renderer/switcher.js', 'renderer/switcher.css', 'renderer/switcher.html',
+  'main.js', 'preload.js', 'preload-find.js',
   'renderer/shell.html', 'renderer/shell.js', 'renderer/shell.css', 'renderer/find.html'].map(name => 'dist-app/' + name)
-const PACKAGED = [...COMPILED, 'package.json', 'assets/icon-256.png', 'assets/tray-icon.png']
+const PACKAGED = [...COMPILED, ...icons, 'package.json', 'assets/icon-256.png', 'assets/tray-icon.png']
 const ALLOWED = /^(dist-app\/.+\.(js|css|html)|assets\/[^/]+\.png|package\.json|LICENSE)$/
 const SOURCE = /(^|\/)(src|tests?|specs?|scripts|node_modules)\/|\.(tsx?|mts|cts|jsx|py|map)$|\.(test|spec)\.js$/i
 
@@ -59,7 +61,7 @@ function minified(content) {
 function problems(files, required) {
   const found = required.filter(name => !files.has(name)).map(name => `missing ${name}`)
   for (const [name, content] of files) {
-    if (SOURCE.test(name) || !ALLOWED.test(name)) found.push(`unexpected file ${name}`)
+    if (SOURCE.test(name) || (!icons.includes(name) && !ALLOWED.test(name))) found.push(`unexpected file ${name}`)
     else if (content.includes('sourceMappingURL')) found.push(`source map reference in ${name}`)
     else if (/\.(js|css)$/.test(name) && !minified(content)) found.push(`not minified: ${name}`)
   }
