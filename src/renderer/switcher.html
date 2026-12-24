@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <link rel="stylesheet" href="switcher.css">
+  <title>Blasto Vibe</title>
+  <script defer src="switcher.js"></script>
+</head>
+<body>
+  <header>
+    <div id="brand"><div class="pill"><img src="../../assets/repo-icons/vibe.svg" alt="" aria-hidden="true">Blasto Vibe</div></div>
+    <span role="status" aria-live="polite"></span>
+  </header>
+  <template id="menu">
+    <section class="popover">
+      <h2></h2>
+      <div role="menu" id="apps"></div>
+      <footer><span></span><kbd></kbd></footer>
+    </section>
+  </template>
+  <template id="jump">
+    <div class="scrim">
+      <section role="dialog" aria-modal="true">
+        <div class="search">
+          <svg width="16" height="16" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M11 11l4 4"/></svg>
+          <input role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="apps" autocomplete="off">
+          <kbd>Esc</kbd>
+        </div>
+        <div role="listbox" id="apps"></div>
+        <div role="status" aria-live="polite"></div>
+      </section>
+    </div>
+  </template>
+  <template id="chevron">
+    <svg width="14" height="14" aria-hidden="true"><path d="M3 5l4 4 4-4"/></svg>
+  </template>
+</body>
+</html>

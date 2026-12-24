@@ -17,14 +17,22 @@ function workspace(value) {
   return url?.protocol === 'https:' && url.href === url.origin + '/' ? url.origin : null
 }
 
+function workspaceOrigin(value) {
+  if (process.env.BLASTO_LOCAL_MODE === 'true' && typeof value === 'string' &&
+      /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(value)) return parse(value)?.origin || null
+  return workspace(value)
+}
+
 function trusted(value, origin, shellURL) {
   const url = parse(value)
-  return !!url && (url.href === shellURL || (url.protocol === 'https:' && url.origin === origin))
+  if (!url || url.href === shellURL) return !!url
+  return url.origin === origin && (url.protocol === 'https:' ||
+    (url.protocol === 'http:' && workspaceOrigin(origin) === origin))
 }
 
 /** The only Core pages that the workspace window may show: sign-in and sign-out. */
 function coreRoute(value, core) {
-  if (!core || !trusted(value, core)) return false
+  if (!core?.startsWith('https://') || !trusted(value, core)) return false
   const { pathname } = new URL(value)
   return ['/authorize', '/logout'].includes(pathname) || pathname.startsWith('/api/auth/sso/')
 }
@@ -33,7 +41,7 @@ function external(value) {
   const url = parse(value)
   if (url?.protocol === 'https:') return url.href
   if (url?.protocol === 'mailto:' && !/%0[ad]/i.test(value)) return url.href
-  if (url?.protocol === 'blasto-pulse:' && url.hostname) return url.href
+  if (url?.protocol === 'blasto-pulse:' && url.hostname && url.hostname.toLowerCase() !== 'open') return url.href
   return null
 }
 
@@ -70,4 +78,4 @@ function guard(contents, origin, shellURL, open, route, signIn = () => false, ss
     return { action: 'deny' }
   })
 }
-module.exports = { parse, preferences, workspace, trusted, coreRoute, external, guard }
+module.exports = { parse, preferences, workspace, workspaceOrigin, trusted, coreRoute, external, guard }

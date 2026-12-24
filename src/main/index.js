@@ -21,14 +21,16 @@ const { contextMenu } = require('./context-menu')
 const { finder } = require('./find')
 const paths = require('./paths')
 
+const { openOrigin } = require('./switcher')
+const { switcherView } = require('./switcher-view')
+let contents, switcher, incoming
 const shellURL = pathToFileURL(paths.shell).href
-const asset = name => path.join(__dirname, '../../assets', name)
 let auth, sso, client, find, initialToken
 let win, store, tray, checkUpdates, language, t, pending
 let mode = 'first', quitting = false, generation = 0, stableTimer
 const state = () => store.get()
 const origin = () => state().workspace
-const local = () => win.webContents.getURL() === shellURL
+const local = () => contents.getURL() === shellURL
 
 function focus() {
   if (!win || win.isDestroyed()) return
@@ -39,16 +41,15 @@ function focus() {
 
 function active() {
   if (!win || win.isDestroyed() || mode !== 'remote' || state().recovery || !state().configured) return
-  const contents = win.webContents
   if (trusted(contents.getURL(), origin())) return contents
 }
 
 // Core sign-in works from the launcher too, but never during setup or recovery.
 const ssoOrigin = () => state().recovery || !state().configured ? null : origin()
 
-async function confirm(key) {
+async function confirm(key, target = origin()) {
   const { response } = await dialog.showMessageBox(win, {
-    message: t(key, { host: new URL(origin()).host }), buttons: [t('allow'), t('cancel')],
+    message: t(key, { host: new URL(target).host }), buttons: [t('allow'), t('cancel')],
     defaultId: 1, cancelId: 1
   })
   return response === 0
@@ -57,10 +58,15 @@ async function confirm(key) {
 function syncWindow() {
   win.setTitle(t('title', { screen: t(mode === 'remote' ? 'online' : mode) }))
   find.refresh()
+  switcher?.render()
   if ((mode !== 'remote' && local()) || active()) {
-    win.webContents.send('locale', language)
-    win.webContents.send('theme', themePayload(nativeTheme))
+    contents.send('locale', language)
+    contents.send('theme', themePayload(nativeTheme))
   }
+}
+
+function updateMenu() {
+  if (t) menu({ Menu: electron.Menu, t, actions, state: state(), sso: sso.enabled(), multiple: switcher?.multiple() })
 }
 
 function refresh() {
@@ -69,7 +75,7 @@ function refresh() {
   t = translator(language)
   nativeTheme.themeSource = data.theme
   syncWindow()
-  menu({ Menu: electron.Menu, t, actions, state: data, sso: sso.enabled() })
+  updateMenu()
   tray(t, data, mode === 'remote' ? 'online' : mode === 'offline' ? 'offline' : data.recovery ? 'safe' : 'local')
 }
 
@@ -80,7 +86,8 @@ function showShell(next) {
   mode = state().recovery ? 'safe' : next
   refresh()
   focus()
-  win.loadURL(shellURL).catch(() => {})
+  contents.focus()
+  contents.loadURL(shellURL).catch(() => {})
 }
 
 function visit(route) {
@@ -95,7 +102,8 @@ function visit(route) {
   const revision = ++generation
   mode = 'remote'
   refresh()
-  win.loadURL(origin() + route).then(() => {
+  contents.focus()
+  contents.loadURL(origin() + route).then(() => {
     if (generation === revision) pending = null
   }).catch(error => {
     if (generation === revision && error.code !== 'ERR_ABORTED') showShell('offline')
@@ -124,6 +132,7 @@ async function signIn(transport) {
 async function signOut() {
   const source = ssoOrigin()
   if (!source) return
+  switcher.clear()
   // The first call drops the token at once, so the second ends a session made in this window.
   const results = await Promise.all([sso.signOut(), client.fetch(source + '/api/auth/logout', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
@@ -134,7 +143,37 @@ async function signOut() {
   if (results.includes(false)) ssoMessage('ssoSignOutFailed')
 }
 
+async function bindWorkspace(target) {
+  focus()
+  if (state().recovery || switcher.suspended()) return
+  if (state().configured && target === origin()) {
+    if (!active() && mode !== 'remote') visit('/')
+    return
+  }
+  const ticket = generation
+  if (!await confirm('confirmWorkspace', target) || ticket !== generation || switcher.suspended()) return
+  const result = await discover(target)
+  if (ticket !== generation || switcher.suspended()) return
+  if (!result.online) return ssoMessage('failed')
+  connect(target, '/')
+}
+
+function connect(target, route) {
+  initialToken = null
+  auth.cancel()
+  if (target !== origin()) sso.forget()
+  store.connect(target)
+  switcher.authenticate()
+  visit(route)
+}
+
 function receive(url) {
+  const target = openOrigin(url)
+  if (target) {
+    if (!win) incoming = target
+    else bindWorkspace(target).catch(() => ssoMessage('failed'))
+    return
+  }
   const data = parseAuthCallback(url)
   if (data) {
     if (sso?.receive(data)) return
@@ -150,8 +189,11 @@ const actions = {
   open: focus, quit: () => app.quit(), update: () => checkUpdates(true),
   ...Object.fromEntries(Object.entries({ ...views, ...helpRoutes }).map(([key, route]) => [key, () => visit(route)])),
   find: () => find.open(),
-  back: () => { if (active()) win.webContents.navigationHistory.goBack() },
-  forward: () => { if (active()) win.webContents.navigationHistory.goForward() },
+  reload: () => contents.reload(),
+  forceReload: () => contents.reloadIgnoringCache(),
+  back: () => { if (active()) contents.navigationHistory.goBack() },
+  forward: () => { if (active()) contents.navigationHistory.goForward() },
+  switcher_shortcut_hint: () => switcher.jump(),
   launcher: () => showShell(state().configured ? 'launcher' : 'first'),
   settings: () => showShell('settings'),
   ssoSignIn: () => signIn(), ssoSignOut: () => signOut(),
@@ -165,7 +207,7 @@ function bridges() {
   function handle(channel, shellOnly, callback) {
     ipcMain.handle(channel, (event, ...args) => {
       const frame = event.senderFrame
-      if (event.sender !== win.webContents || !frame || frame !== win.webContents.mainFrame ||
+      if (event.sender !== contents || !frame || frame !== contents.mainFrame ||
           !trusted(frame.url, origin(), shellURL) || shellOnly !== (frame.url === shellURL) ||
           (!shellOnly && (state().recovery || !state().configured || mode !== 'remote'))) {
         throw new Error('Unauthorized')
@@ -174,9 +216,12 @@ function bridges() {
       return callback(...args)
     })
   }
+  handle('entitlement-revision', false, value => {
+    if (Number.isSafeInteger(value) && value >= 0) switcher.revision(value)
+  })
   handle('oauth', false, (provider, transport) =>
     provider === 'core' ? signIn(transport) : auth.start(provider, transport))
-  handle('auth-ready', false, () => auth.listen(win.webContents.mainFrame))
+  handle('auth-ready', false, () => auth.listen(contents.mainFrame))
   handle('folder', false, () => folder(dialog, win, t('folder')))
   handle('notify', false, (body, link) => {
     const source = origin()
@@ -198,6 +243,7 @@ function bridges() {
   handle('reset', true, () => {
     if (!state().recovery) return
     sso.forget()
+    switcher.clear()
     store.reset()
     pending = null
     showShell('first')
@@ -217,9 +263,7 @@ function bridges() {
     if (!result.online) return t('failed')
     if (connect === true) {
       const route = state().configured && target !== origin() ? '/' : pending || '/'
-      if (target !== origin()) sso.forget()
-      store.connect(target)
-      visit(route)
+      connect(target, route)
       return ''
     }
     return t('health', { count: result.supported.length, time: dateTime(language, Date.now()) })
@@ -245,12 +289,13 @@ function start() {
     origin: ssoOrigin, settings: state, language: () => language, request: createRequest(electron.net),
     open: url => shell.openExternal(url), changed: refresh,
     vault: createVault(path.join(app.getPath('userData'), 'core-session'), electron.safeStorage),
+    ended: () => switcher?.clear(),
     done(ok) {
-      if (ok) visit('/')
+      if (ok) { switcher.authenticate(); visit('/') }
       else ssoMessage('ssoFailed')
     }
   })
-  syncHeaders(persistent, origin, () => language, sso.token)
+  syncHeaders(persistent, origin, () => language, sso.token, (details, value) => switcher?.observe(details, value))
   persistent.setPermissionCheckHandler((contents, permission, source, details) =>
     !!contents && contents === active() && permission === 'media' && source === origin() &&
     details.mediaType === 'audio')
@@ -270,10 +315,14 @@ function start() {
   win = new BrowserWindow({
     width, height, x, y, minWidth: 720, minHeight: 540, icon: paths.asset('icon-256.png'),
     backgroundColor: '#f7f6f2',
-    webPreferences: { ...preferences, partition, preload: paths.preload }
+    webPreferences: preferences
   })
-  const contents = win.webContents
-  find = finder(electron, win, () => catalogs[language])
+  const view = new electron.WebContentsView({ webPreferences: { ...preferences, partition, preload: paths.preload } })
+  contents = view.webContents
+  switcher = switcherView(electron, win, view, persistent, ssoOrigin, () => ({
+    language, messages: catalogs[language], dark: nativeTheme.shouldUseDarkColors
+  }), updateMenu, () => sso.signOut())
+  find = finder(electron, win, () => catalogs[language], contents)
   auth = authentication({ origin, active, language: () => language, confirm, focus,
     open: url => shell.openExternal(url) })
   win.on('page-title-updated', event => event.preventDefault())
@@ -282,12 +331,18 @@ function start() {
     if ((frame.isMainFrame ?? main) && !(frame.isSameDocument ?? inPlace)) {
       auth.listen(null)
       // The web app opens this page after its own sign-out, so end the desktop session with it.
-      if (sso.allows(frame.url) && new URL(frame.url).pathname === '/logout') sso.signOut()
+      if (sso.allows(frame.url) && new URL(frame.url).pathname === '/logout') {
+        switcher.clear()
+        sso.signOut()
+      }
     }
   })
   contents.on('did-finish-load', () => {
     syncWindow()
-    if (active()) sso.find().catch(() => {})
+    if (active()) {
+      sso.find().catch(() => {})
+      switcher.refresh()
+    }
     if (initialToken && active()) {
       auth.receive(initialToken)
       initialToken = null
@@ -298,6 +353,7 @@ function start() {
     electron.Menu.buildFromTemplate(contextMenu(t, contents, params, electron.clipboard)).popup({ window: win })
   })
   nativeTheme.on('updated', () => {
+    switcher.render()
     if (!win.isDestroyed() && (local() || active())) contents.send('theme', themePayload(nativeTheme))
   })
   guard(contents, origin, shellURL, url => shell.openExternal(url), receive, url => {
@@ -340,7 +396,7 @@ function start() {
   contents.on('did-navigate', remember)
   contents.on('did-navigate', (_, url) => {
     const history = contents.navigationHistory
-    if (url === shellURL || history.getAllEntries()[0]?.url === shellURL) history.clear()
+    if (url === shellURL || history.getAllEntries().some(entry => !trusted(entry.url, origin()))) history.clear()
   })
   contents.on('did-navigate-in-page', (event, url, main) => { if (main) remember(event, url) })
   contents.on('did-fail-load', (_, code, message, url, main) => {
@@ -354,6 +410,8 @@ function start() {
   })
   if (state().configured && !state().recovery) visit(pending || '/')
   else showShell('first')
+  switcher.refresh(true)
+  if (incoming) bindWorkspace(incoming).catch(() => ssoMessage('failed'))
   if (!state().recovery) checkUpdates()
 }
 

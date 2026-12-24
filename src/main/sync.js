@@ -1,5 +1,5 @@
 const { locales, negotiate } = require('../shared/i18n')
-const { parse } = require('./security')
+const { parse, workspaceOrigin } = require('./security')
 
 function systemLanguage(app, preference) {
   let preferred, fallback
@@ -15,6 +15,7 @@ function acceptLanguage(language) {
 // Request policy only. Socket URLs are never navigation targets.
 function workspaceRequest(value, origin) {
   const url = parse(value)
+  if (url?.protocol === 'http:') return url.origin === origin && workspaceOrigin(origin) === origin
   return !!url && ['https:', 'ws:', 'wss:'].includes(url.protocol) && 'https://' + url.host === origin
 }
 
@@ -24,7 +25,7 @@ function workspaceFrame({ resourceType, frame }, origin) {
   try { return frame.origin === origin } catch { return false }
 }
 
-function syncHeaders(session, origin, language, token = () => null) {
+function syncHeaders(session, origin, language, token = () => null, observe = () => {}) {
   let sent
   session.webRequest.onBeforeSendHeaders((details, done) => {
     const headers = details.requestHeaders
@@ -34,6 +35,7 @@ function syncHeaders(session, origin, language, token = () => null) {
       if (sent && headers[authorization] === sent) delete headers[authorization]
       return done({ requestHeaders: headers })
     }
+    if (authorization && workspaceFrame(details, origin())) observe(details, headers[authorization])
     for (const key of Object.keys(headers)) {
       if (key.toLowerCase() === 'accept-language') delete headers[key]
     }

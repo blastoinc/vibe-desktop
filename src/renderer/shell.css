@@ -13,8 +13,7 @@
 * { box-sizing: border-box }
 body { margin: 0 }
 header, .row, .signal { display: flex; align-items: center; gap: 10px }
-header { padding: 22px 4vw }
-strong { margin-right: auto; letter-spacing: -.4px }
+header { padding: 12px 4vw; justify-content: flex-end }
 main {
   background: var(--surface);
   border: 1px solid var(--line);

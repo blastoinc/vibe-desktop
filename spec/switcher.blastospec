@@ -1,0 +1,27 @@
+{
+  "id": "vibe-desktop.cross-app-switcher",
+  "version": 1,
+  "contract": "blastoinc/branding/contracts/app-switcher-v1.json",
+  "current_app": "vibe",
+  "scheme": "blasto-vibe://",
+  "requests": ["GET /api/entitlements", "GET /api/app-switcher"],
+  "observed": ["/api/entitlements/sync", "/api/auth/logout", "/api/auth/login", "/api/auth/verify"],
+  "refresh": ["startup", "authentication", "focus or resume after 30 seconds", "X-Entitlements-Revision", "blasto:entitlements-change detail.revision", "before launch"],
+  "policy": [
+    "Require api_version 1 and a Vibe switcher with a nonnegative integer revision. Preserve unique entitled rows in response order.",
+    "Keep the payload only in main memory for the active workspace and account. Drop on session changes, logout or denial. Network and server failures may reuse the current session payload.",
+    "HTTP 402 collapses the switcher and blocks handoff pending successful entitlement verification. Keep host renewal accessible.",
+    "Resolve only enrolled IDs in main. Probe the registered native protocol and send only the encoded origin. Use the browser if unavailable.",
+    "Accept blasto-vibe://open?origin= on startup, open-url or second-instance. Confirm and discover a new workspace before binding. HTTP requires BLASTO_LOCAL_MODE=true and localhost or 127.0.0.1.",
+    "Use an isolated 48px header with a static mark for zero or one app. Otherwise offer a 240px menu and 480px CmdOrCtrl+K quick jump with local substring search."
+  ],
+  "files": [
+    "src/main/switcher.js", "src/main/switcher-view.js", "src/main/index.js", "src/main/security.js",
+    "src/main/sso.js", "src/main/sync.js", "src/main/store.js", "src/main/discovery.js", "src/main/deep-links.js",
+    "src/main/menu.js", "src/main/find.js", "src/main/paths.js", "src/preload/index.js", "src/preload/switcher.js",
+    "src/renderer/shell.html", "src/renderer/shell.css", "src/renderer/switcher.html", "src/renderer/switcher.js", "src/renderer/switcher.css",
+    "src/shared/locales/en.json", "src/shared/locales/es.json", "assets/repo-icons/*.svg",
+    "electron-builder.yml", "scripts/bundle-app.js", "scripts/verify-compiled.js",
+    "spec/service.json", "spec/i18n.json", "test/compiled.test.js", "test/switcher.test.js"
+  ]
+}

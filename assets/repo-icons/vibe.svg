@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><defs>
+<linearGradient id="gEmber" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0%" stop-color="#ff7a4d"/>
+  <stop offset="50%" stop-color="#f44d18"/>
+  <stop offset="100%" stop-color="#ad4828"/>
+</linearGradient>
+<linearGradient id="gPeach" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0%" stop-color="#ffb494"/>
+  <stop offset="55%" stop-color="#f29a75"/>
+  <stop offset="100%" stop-color="#f44d18"/>
+</linearGradient>
+<linearGradient id="gTile" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0%" stop-color="#272624"/>
+  <stop offset="100%" stop-color="#1f1e1d"/>
+</linearGradient>
+</defs><rect width="512" height="512" rx="112" fill="url(#gTile)"/><rect x="4" y="4" width="504" height="504" rx="108" fill="none" stroke="#3b3936" stroke-width="8"/><g transform="translate(54.00 52.00) scale(0.80952)" fill="#f29a75" opacity="0.85"><path d="M13 1h24c9 0 13 11 3 19 9 6 1 21-12 21H0l4-12h23c4 0 5-5 1-5H10l3-8h17c4 0 6-5 2-5H10z"/><path d="M3 16h7l-3 8H0z"/></g><rect x="136" y="144" width="240" height="240" rx="44" fill="none" stroke="#f7f6f2" stroke-width="16"/><line x1="184" y1="204" x2="262" y2="204" stroke="#8f8c83" stroke-width="14" stroke-linecap="round"/><line x1="184" y1="324" x2="246" y2="324" stroke="#8f8c83" stroke-width="14" stroke-linecap="round"/><path d="M192 268 L236 312 L338 206" fill="none" stroke="url(#gPeach)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/></svg>

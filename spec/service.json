@@ -16,7 +16,7 @@
     "views": ["/", "/projects", "/ideas", "/worksheets", "/vcs", "/shared", "/context", "/settings"],
     "compatibility": "Additive v1 extensions only. Ignore unknown fields and capabilities. Missing optional capabilities never prevent connection."
   },
-  "desktopCapabilities": ["launcher", "recentProjects", "ideas", "notifications", "tray", "repositoryPicker", "workspaceSwitcher", "pulseHandoff", "nativeDownloads", "fileUploads", "contextMenu", "spellcheck", "findInPage", "themeSync", "localeSync", "coreSSO"],
+  "desktopCapabilities": ["crossAppSwitcher", "launcher", "recentProjects", "ideas", "notifications", "tray", "repositoryPicker", "workspaceSwitcher", "pulseHandoff", "nativeDownloads", "fileUploads", "contextMenu", "spellcheck", "findInPage", "themeSync", "localeSync", "coreSSO"],
   "auth": {
     "providers": ["/api/auth/github", "/api/auth/cloudflare"],
     "workspace": ["/api/auth/login", "/api/auth/verify"],
@@ -37,8 +37,8 @@
   },
   "deepLinks": {
     "protocol": "blasto-vibe://",
-    "routes": ["project/<id>", "worksheet/<id>", "home", "projects", "ideas", "worksheets", "vcs", "shared", "context", "settings", "handoff?title=...&summary=...", "help/docs", "help/assistant"],
-    "invariant": "Resolve only to validated relative paths on the configured workspace."
+    "routes": ["open?origin=...", "project/<id>", "worksheet/<id>", "home", "projects", "ideas", "worksheets", "vcs", "shared", "context", "settings", "handoff?title=...&summary=...", "help/docs", "help/assistant"],
+    "invariant": "Confirm and discover new switcher origins. Resolve other routes only to validated relative paths on the configured workspace."
   },
   "help": {
     "platform": "desktop",
@@ -54,7 +54,7 @@
   },
   "distribution": {
     "entry": "dist-app/main.js",
-    "contents": ["dist-app/**/*", "assets/*.png", "LICENSE", "package.json"],
+    "contents": ["dist-app/**/*", "assets/*.png", "assets/repo-icons/*.svg", "LICENSE", "package.json"],
     "invariant": "Customer packages contain only compiled, minified output. Never ship source, source maps, tests, specs, scripts or node_modules."
   },
   "safeMode": {

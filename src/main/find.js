@@ -2,10 +2,9 @@ const { pathToFileURL } = require('node:url')
 const paths = require('./paths')
 const { preferences } = require('./security')
 
-function finder({ BrowserWindow, ipcMain }, parent, messages) {
+function finder({ BrowserWindow, ipcMain }, parent, messages, target = parent.webContents) {
   const url = pathToFileURL(paths.find).href
   let panel
-  const target = parent.webContents
   ipcMain.handle('find', (event, query, forward, next) => {
     if (!panel || event.sender !== panel.webContents || !event.senderFrame ||
         event.senderFrame !== panel.webContents.mainFrame || event.senderFrame.url !== url ||
