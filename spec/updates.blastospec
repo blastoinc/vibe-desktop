@@ -1,0 +1,30 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-desktop-updates",
+  "repo": "blastoinc/vibe-desktop",
+  "revision": 1,
+  "purpose": "Check GitHub releases for stable packaged updates, download them, and install only after the user approves a restart.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Preserve explicit update consent and tagged release gates."]
+  },
+  "architecture": {
+    "boundaries": [
+      "Provider is github, owner blastoinc, repo vibe-desktop.",
+      "Updates run only when the app is packaged, recovery is off, and Linux is running as an AppImage.",
+      "autoInstallOnAppQuit, allowDowngrade and allowPrerelease stay false."
+    ]
+  },
+  "invariants": [
+    { "id": "consent", "rule": "When an update is downloaded, ask restart or later. Install only if the user chooses restart and updates are still enabled.", "severity": "must" },
+    { "id": "manual", "rule": "A manual check reports current, unavailable or ready. A background check stays silent unless an update is ready.", "severity": "must" },
+    { "id": "recovery", "rule": "Disable update checks in recovery and when the app is not packaged.", "severity": "must" },
+    { "id": "quit-flag", "rule": "before-quit-for-update marks the app as quitting so the window can close.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}

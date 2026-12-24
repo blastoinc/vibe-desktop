@@ -1,0 +1,38 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-desktop-store",
+  "repo": "blastoinc/vibe-desktop",
+  "revision": 1,
+  "purpose": "Persist desktop settings, migrate older files, track rapid failed startups, and keep the Core session vault separate from workspace cookies.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Settings version is 2. Refuse a newer settings schema. Test migrations in CI."]
+  },
+  "architecture": {
+    "storage": {
+      "durable_backends": ["settings.json", "core-session"],
+      "blob_backends": [],
+      "worker_local_rules": [
+        "Write settings through a 0600 temporary file and rename.",
+        "If settings.json is not valid JSON, rename it aside with a .broken- timestamp.",
+        "Keep at most eight recent workspaces and eight recent project IDs."
+      ]
+    }
+  },
+  "invariants": [
+    { "id": "defaults", "rule": "Default workspace is https://vibe.blasto.dev. Theme is system, light or dark. Language is auto, en or es.", "severity": "must" },
+    { "id": "legacy-keys", "rule": "Accept workspace, workspaceUrl or serverUrl. Treat a missing configured flag as configured when version is not 2 and the origin is valid.", "severity": "must" },
+    { "id": "bounds", "rule": "Restore window bounds only when they are safe integers, at least 720 by 540, and still on a display work area.", "severity": "must" },
+    { "id": "project-ids", "rule": "Recent project IDs are 1 to 128 ASCII letters, digits, underscores or hyphens. Switching servers clears them.", "severity": "must" },
+    { "id": "crash-window", "rule": "Count a previous start that is still within 30 seconds as a crash. Three crashes in that window set recovery.", "severity": "must" },
+    { "id": "stable-start", "rule": "After 30 seconds of stable runtime, clear started and crashes. Quit also clears them.", "severity": "must" },
+    { "id": "reset", "rule": "Reset is available only in recovery. It restores default settings and forgets the Core session.", "severity": "must" },
+    { "id": "sso-settings", "rule": "coreOrigin must be an HTTPS origin or null. ssoClientId must match a short identifier or fall back to vibe-desktop.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}

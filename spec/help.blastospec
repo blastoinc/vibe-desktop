@@ -1,0 +1,31 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-desktop-help",
+  "repo": "blastoinc/vibe-desktop",
+  "revision": 1,
+  "purpose": "Open frozen Documentation and the Blasto Core Help Assistant inside the configured workspace from the Help menu, accelerators and deep links.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Do not change numbered Navigate shortcuts when adding Help routes."]
+  },
+  "architecture": {
+    "boundaries": [
+      "Documentation hash is #help/docs with accelerator F1.",
+      "Help Assistant hash is #help/assistant with accelerator CmdOrCtrl+Shift+H.",
+      "Deep links are blasto-vibe://help/docs and blasto-vibe://help/assistant.",
+      "Platform value is desktop."
+    ]
+  },
+  "invariants": [
+    { "id": "in-workspace", "rule": "Keep frozen Documentation and the Blasto Core Help Assistant inside the configured workspace.", "severity": "must" },
+    { "id": "fragment-only", "rule": "Change only the active workspace fragment, or load the configured workspace root with that fragment. Keep recovery local.", "severity": "must" },
+    { "id": "same-hash", "rule": "Choosing the same Help destination again dispatches another hashchange so a dismissed panel can reopen.", "severity": "must" },
+    { "id": "loading", "rule": "Do not send open-help while the main frame is still loading. Load the workspace root with the Help fragment instead.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}

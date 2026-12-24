@@ -1,0 +1,42 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-desktop-security",
+  "repo": "blastoinc/vibe-desktop",
+  "revision": 1,
+  "purpose": "Keep the desktop window sandboxed. Allow only the configured workspace, the local shell, and Core sign-in pages. Open only approved external protocols.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Do not weaken sandbox, origin checks or the external protocol allowlist."]
+  },
+  "architecture": {
+    "boundaries": [
+      "webPreferences: contextIsolation true, nodeIntegration false, sandbox true, webSecurity true, spellcheck true, webviewTag false.",
+      "Default session denies permission requests. The workspace partition may grant microphone audio only after confirmation.",
+      "The window may show only /authorize, /api/auth/sso/* and /logout on the exact Core origin."
+    ],
+    "auth": {
+      "mechanisms": ["origin-check"],
+      "rbac_scopes": [],
+      "mfa_methods": [],
+      "invariants": [
+        "A workspace origin must be HTTPS with no path, query, hash, username or password.",
+        "Reject URLs that contain credentials, control characters or backslashes."
+      ]
+    }
+  },
+  "invariants": [
+    { "id": "trusted-origin", "rule": "Trust a URL only when it is the local shell or an HTTPS URL on the configured workspace origin.", "severity": "must" },
+    { "id": "navigation", "rule": "Block will-navigate, will-redirect and subframe navigation outside the allowlist. Deny new windows.", "severity": "must" },
+    { "id": "external", "rule": "Open only https, mailto without encoded CR or LF, and blasto-pulse URLs with a hostname in the system browser.", "severity": "must" },
+    { "id": "protocol-links", "rule": "Handle blasto-vibe:// links in process. Do not treat them as external navigation.", "severity": "must" },
+    { "id": "ipc-sender", "rule": "IPC handlers require the main window, the main frame, a trusted URL, the expected shell or workspace role, and the exact argument count.", "severity": "must" },
+    { "id": "microphone", "rule": "Allow media only for the active workspace main frame, origin and a single audio media type, after the user confirms.", "severity": "must" },
+    { "id": "token-scope", "rule": "Attach the Core Bearer token only to workspace HTTPS, WS or WSS requests from a workspace frame. Strip a previously sent token from other origins.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}

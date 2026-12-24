@@ -1,0 +1,71 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-desktop-sso",
+  "repo": "blastoinc/vibe-desktop",
+  "revision": 1,
+  "purpose": "Sign in to a Core-backed workspace with the system browser, PKCE S256 and a public desktop client. Keep tokens in main, encrypted at rest, and end the Core session on sign-out.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Without Core, leave password, token, GitHub and Cloudflare sign-in unchanged."]
+  },
+  "architecture": {
+    "boundaries": [
+      "Discovery reads GET /api/auth/status or GET /api/auth/session for sso_enabled and sso_login_url /api/auth/sso/login.",
+      "The issuer is the exact HTTPS origin that the login URL redirects to, or coreOrigin.",
+      "Default client ID is vibe-desktop. Redirect URIs are http://127.0.0.1:*/auth/callback and blasto-vibe://auth/callback.",
+      "Scope is openid profile email offline_access. Grants are authorization_code and refresh_token."
+    ],
+    "auth": {
+      "mechanisms": ["authorization_code", "refresh_token", "pkce-s256"],
+      "rbac_scopes": [],
+      "mfa_methods": [],
+      "invariants": [
+        "Use the system browser. Fall back to in-window sign-in when Core does not redirect back or the browser cannot open.",
+        "Refresh tokens are single use and shared by concurrent requests.",
+        "Tokens are never exposed to the web page."
+      ]
+    }
+  },
+  "invariants": [
+    { "id": "status-paths", "rule": "Treat the workspace as Core-backed only when status or session returns sso_enabled true and sso_login_url /api/auth/sso/login.", "severity": "must" },
+    { "id": "openid", "rule": "Require issuer match, S256 when listed, and authorization_endpoint and token_endpoint on the Core origin.", "severity": "must" },
+    { "id": "id-token", "rule": "Accept an ID token only when iss, aud, azp, sub, nonce and exp match the grant. Allow 300 seconds of clock skew.", "severity": "must" },
+    { "id": "loopback", "rule": "Core loopback uses /auth/callback on 127.0.0.1 and accepts only a matching code and state.", "severity": "must" },
+    { "id": "client-probe", "rule": "Probe authorize with prompt=none. If Core does not redirect to the desktop callback, do not open the browser.", "severity": "must" },
+    { "id": "refresh", "rule": "Renew the access token 30 seconds before expiry. If Core returns invalid_grant, drop the session. Otherwise keep an unexpired access token.", "severity": "must" },
+    { "id": "sign-out", "rule": "Sign-out forgets the local session, posts to end_session_endpoint with id_token_hint, and also posts workspace /api/auth/logout.", "severity": "must" },
+    { "id": "vault", "rule": "Encrypt the Core session with Electron safeStorage. Without OS encryption, keep it in memory only. On Linux, reject the basic_text backend.", "severity": "must" },
+    { "id": "workspace-switch", "rule": "Connecting to another workspace forgets the Core session and clears coreOrigin and ssoClientId.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "vibe",
+      "interface": "vibe.workspace.v1",
+      "api_version": "v1",
+      "required_capabilities": [],
+      "required_endpoints": [
+        { "method": "POST", "path": "/api/auth/logout" }
+      ],
+      "fallback_behavior": "If status and session do not enable Core, SSO stays off. GET /api/auth/status, GET /api/auth/session and GET /api/auth/sso/login are required for Core discovery even when the workspace spec omits them."
+    },
+    {
+      "service": "core",
+      "interface": "core.sso.v1",
+      "api_version": "v1",
+      "required_capabilities": [],
+      "required_endpoints": [
+        { "method": "GET", "path": "/.well-known/openid-configuration" },
+        { "method": "GET", "path": "/authorize" },
+        { "method": "POST", "path": "/token" },
+        { "method": "POST", "path": "/logout" },
+        { "method": "GET", "path": "/logout" }
+      ],
+      "fallback_behavior": "If Core cannot be confirmed, keep the last successful lookup and report sign-in failure. Sign in inside the window when the public client is not registered."
+    }
+  ]
+}

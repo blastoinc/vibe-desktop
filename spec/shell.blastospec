@@ -1,0 +1,47 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-desktop-shell",
+  "repo": "blastoinc/vibe-desktop",
+  "revision": 1,
+  "purpose": "Show the local launcher, settings, first-run and recovery screens. Probe a workspace, connect after a healthy check, and expose a narrow preload bridge.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Only the configured top-level workspace can invoke native methods on window.blastoDesktop."]
+  },
+  "architecture": {
+    "boundaries": [
+      "src/renderer/shell.html is the local shell. src/renderer/find.html is the find panel.",
+      "Shell CSP is default-src none with self styles, scripts and images.",
+      "File-protocol preload adds state, preference, probe, launch and reset. HTTPS workspace pages do not receive those methods.",
+      "Workspace preload exposes platform, locale, theme, OAuth, folder picker and notify."
+    ]
+  },
+  "invariants": [
+    { "id": "modes", "rule": "Shell modes are first, launcher, settings, offline and safe. Recovery forces safe mode.", "severity": "must" },
+    { "id": "probe", "rule": "Check connection probes without browser credentials. Connect requires GET /api/health to succeed. Invalid origins return a localized error.", "severity": "must" },
+    { "id": "connect", "rule": "Connecting to a new workspace opens /. Reconnecting to the same workspace may resume a pending route.", "severity": "must" },
+    { "id": "launch", "rule": "Launcher opens a project or worksheet ID, a recent project, or a recent workspace. Invalid IDs stay on the shell.", "severity": "must" },
+    { "id": "offline", "rule": "A main-frame load failure other than abort, or a renderer crash, opens the offline retry screen.", "severity": "must" },
+    { "id": "close-tray", "rule": "Closing the window hides it and keeps the app in the tray. Quit stops the app.", "severity": "must" },
+    { "id": "help-bridge", "rule": "On HTTPS workspace pages, open-help may set only #help/docs or #help/assistant and re-dispatch hashchange when the hash is unchanged.", "severity": "must" },
+    { "id": "locale-theme", "rule": "Locale changes update document language and fire blasto:locale-change. Theme changes set data-desktop-theme and fire blasto:theme-change with source and dark.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "vibe",
+      "interface": "vibe.workspace.v1",
+      "api_version": "v1",
+      "required_capabilities": [],
+      "required_endpoints": [
+        { "method": "GET", "path": "/api/health", "required_response_fields": ["ok"] },
+        { "method": "GET", "path": "/api/capabilities" }
+      ],
+      "fallback_behavior": "Health must report online. Capabilities discovery is optional. Missing optional capabilities never prevent connection."
+    }
+  ]
+}

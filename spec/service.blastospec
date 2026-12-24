@@ -1,0 +1,97 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-desktop",
+  "repo": "blastoinc/vibe-desktop",
+  "revision": 1,
+  "purpose": "Blasto Vibe Desktop is the Electron client for a Blasto Vibe workspace on macOS, Windows and Linux. It hosts the workspace in one sandboxed window, adds native launcher, tray, downloads and sign-in, and keeps recovery local.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Preserve additive v1 compatibility with blastoinc/vibe. Ignore unknown fields and capabilities.",
+      "Missing optional workspace capabilities never prevent connection.",
+      "Keep spec/service.json and spec/i18n.json as the existing v5 JSON contracts used by tests."
+    ]
+  },
+  "architecture": {
+    "boundaries": [
+      "The main process owns navigation, IPC, native services, tokens and settings.",
+      "The sandboxed preload exposes only window.blastoDesktop. Never expose IPC or filesystem primitives.",
+      "The bundled shell has no network access of its own.",
+      "The configured HTTPS workspace serves the web UI and APIs. Desktop loads those routes in persist:blasto-vibe.",
+      "Shared Blasto Core sign-in lives in src/main/sso.js. Password, token, GitHub and Cloudflare sign-in stay unchanged for workspaces without Core.",
+      "Frozen Documentation and the Blasto Core Help Assistant stay inside the configured workspace."
+    ],
+    "storage": {
+      "durable_backends": ["settings.json", "core-session"],
+      "blob_backends": [],
+      "worker_local_rules": [
+        "Desktop settings live in settings.json under Electron user data.",
+        "The Core session is stored separately and encrypted at rest when the OS allows it.",
+        "Reset clears local preferences, recent items and the Core session on this device. Browser cookies and server data remain."
+      ]
+    },
+    "auth": {
+      "mechanisms": ["workspace-session", "github-oauth", "cloudflare-access", "core-sso-pkce"],
+      "rbac_scopes": [],
+      "mfa_methods": ["totp", "webauthn", "passkey"],
+      "invariants": [
+        "Keep tokens in the main process and send them only to the workspace origin.",
+        "Trust only the exact Core HTTPS origin found through the workspace or set as coreOrigin.",
+        "Sign-out must end the Core session."
+      ]
+    },
+    "client_parity": {
+      "counterpart_repo": "blastoinc/vibe",
+      "rules": [
+        "Navigate shortcuts 1 through 8 open /, /projects, /ideas, /worksheets, /vcs, /shared, /context and /settings.",
+        "Help actions and deep links route to #help/docs and #help/assistant without changing numbered Navigate shortcuts.",
+        "Password login, TOTP, WebAuthn and passkeys run in the workspace."
+      ]
+    }
+  },
+  "invariants": [
+    { "id": "sandbox", "rule": "Keep CommonJS JavaScript and a sandboxed, context-isolated renderer with web security and spellcheck enabled. Keep Node integration off.", "severity": "must" },
+    { "id": "validate-ipc", "rule": "Validate all navigation, external protocols, IPC senders, frames and arguments in main.", "severity": "must" },
+    { "id": "https-workspace", "rule": "Connect only to an HTTPS workspace origin. Default to https://vibe.blasto.dev.", "severity": "must" },
+    { "id": "local-recovery", "rule": "After three rapid failed startups within 30 seconds, keep recovery local until the user resets desktop settings.", "severity": "must" },
+    { "id": "update-consent", "rule": "Check stable packaged releases only. Require explicit restart approval. Disable updates in recovery.", "severity": "must" },
+    { "id": "compiled-only", "rule": "Customer packages contain the minified dist-app bundle, runtime assets, package.json and a license. Never ship source, source maps, tests, specs, scripts or node_modules.", "severity": "must" },
+    { "id": "branding", "rule": "Use Blasto, Blasto Inc, blastoinc and blasto.dev consistently.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "vibe",
+      "interface": "vibe.workspace.v1",
+      "api_version": "v1",
+      "required_capabilities": [],
+      "required_endpoints": [
+        { "method": "GET", "path": "/api/health", "required_response_fields": ["ok"] },
+        { "method": "GET", "path": "/api/capabilities" },
+        { "method": "GET", "path": "/api/auth/github" },
+        { "method": "GET", "path": "/api/auth/cloudflare" },
+        { "method": "POST", "path": "/api/auth/login" },
+        { "method": "POST", "path": "/api/auth/verify" },
+        { "method": "POST", "path": "/api/auth/logout" }
+      ],
+      "fallback_behavior": "Connect requires a successful JSON response from GET /api/health. Discovery at GET /api/capabilities is optional. A network failure during navigation opens a retry screen. Ignore unknown capabilities."
+    },
+    {
+      "service": "core",
+      "interface": "core.sso.v1",
+      "api_version": "v1",
+      "required_capabilities": [],
+      "required_endpoints": [
+        { "method": "GET", "path": "/.well-known/openid-configuration" },
+        { "method": "GET", "path": "/authorize" },
+        { "method": "POST", "path": "/token" },
+        { "method": "POST", "path": "/logout" }
+      ],
+      "fallback_behavior": "When the workspace does not enable Core, leave password, token, GitHub and Cloudflare sign-in unchanged. If Core does not redirect back to the desktop client or the browser cannot open, sign in inside the window."
+    }
+  ]
+}

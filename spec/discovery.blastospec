@@ -1,0 +1,36 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-desktop-discovery",
+  "repo": "blastoinc/vibe-desktop",
+  "revision": 1,
+  "purpose": "Probe a workspace origin for health and optional v1 capabilities before the desktop connects or reports supported features.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Ignore unknown fields and capabilities. Missing optional capabilities never prevent connection."]
+  },
+  "invariants": [
+    { "id": "origin", "rule": "Discover only against a validated HTTPS workspace origin.", "severity": "must" },
+    { "id": "timeout", "rule": "Each probe uses a 6 second timeout, redirect error, and credentials omit.", "severity": "must" },
+    { "id": "health", "rule": "The workspace is online only when GET /api/health returns JSON with ok not false and status not down, error or unhealthy.", "severity": "must" },
+    { "id": "capabilities", "rule": "Supported capabilities are vibe.workspace.v1, vibe.vcs.v1, vibe.ideas.v1, vibe.planning.v1, vibe.context.v1 and vibe.collaboration.v1.", "severity": "must" },
+    { "id": "shape", "rule": "Accept capabilities as an array of IDs or objects, or as an object keyed by ID. A failed capabilities probe leaves discovered false.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "vibe",
+      "interface": "vibe.workspace.v1",
+      "api_version": "v1",
+      "required_capabilities": [],
+      "required_endpoints": [
+        { "method": "GET", "path": "/api/health", "required_response_fields": ["ok"] },
+        { "method": "GET", "path": "/api/capabilities" }
+      ],
+      "fallback_behavior": "A failed health probe marks the workspace offline. A failed capabilities probe still allows connection when health succeeds."
+    }
+  ]
+}

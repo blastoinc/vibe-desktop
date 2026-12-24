@@ -1,6 +1,6 @@
 # Blasto Vibe Desktop contributor rules
 
-Read spec/service.json and spec/i18n.json before changing behavior. Preserve additive v1 compatibility with blastoinc/vibe. Use Blasto, Blasto Inc, blastoinc and blasto.dev consistently.
+Read spec/service.json, spec/i18n.json and the spec/*.blastospec files before changing behavior. Preserve additive v1 compatibility with blastoinc/vibe. Use Blasto, Blasto Inc, blastoinc and blasto.dev consistently.
 
 - Keep CommonJS JavaScript and a sandboxed, context-isolated renderer with web security and spellcheck enabled. Keep Node integration off. Validate all navigation, external protocols, IPC senders, frames and arguments in main. Never expose IPC or filesystem primitives.
 - Keep shared Blasto Core sign-in in src/main/sso.js. Trust only the exact Core HTTPS origin found through the workspace or set as `coreOrigin`, and only its sign-in and sign-out pages. Use the system browser with PKCE S256 and `/auth/callback`. Keep tokens in the main process, encrypted at rest, and send them only to the workspace origin. Sign-out must end the Core session. Leave password, token, GitHub and Cloudflare sign-in unchanged for workspaces without Core.

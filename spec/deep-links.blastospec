@@ -1,0 +1,36 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-desktop-links",
+  "repo": "blastoinc/vibe-desktop",
+  "revision": 1,
+  "purpose": "Resolve blasto-vibe:// links to validated relative paths on the configured workspace, including Help, project, worksheet and Pulse handoff routes.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Resolve only to validated relative paths on the configured workspace."]
+  },
+  "architecture": {
+    "boundaries": [
+      "Protocol scheme is blasto-vibe://.",
+      "Views: home, projects, ideas, worksheets, vcs, shared, context, settings.",
+      "Resource links: project/<id> and worksheet/<id>.",
+      "Help links: help/docs and help/assistant.",
+      "Pulse handoff: handoff?title=...&summary=..."
+    ]
+  },
+  "invariants": [
+    { "id": "length", "rule": "Reject links longer than 8192 characters or containing backslash, hash, CR or LF.", "severity": "must" },
+    { "id": "ids", "rule": "Project and worksheet IDs accept 1 to 128 ASCII letters, digits, underscores or hyphens.", "severity": "must" },
+    { "id": "views", "rule": "Named views reject an extra path ID. Unknown kinds are rejected.", "severity": "must" },
+    { "id": "query", "rule": "Only handoff may carry a query. Title is required, trimmed, and at most 200 characters. Summary is optional and at most 2000 characters.", "severity": "must" },
+    { "id": "handoff-route", "rule": "A valid handoff opens /ideas with encoded title and summary. Keep secrets out of links.", "severity": "must" },
+    { "id": "help-hash", "rule": "help/docs maps to /#help/docs and help/assistant maps to /#help/assistant.", "severity": "must" },
+    { "id": "single-instance", "rule": "A second instance focuses the window and delivers the first matching deep link or auth callback from argv.", "severity": "must" },
+    { "id": "pending", "rule": "If the workspace is not configured or recovery is active, keep the pending route and show the local shell.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}

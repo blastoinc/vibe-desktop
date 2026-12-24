@@ -1,0 +1,42 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-desktop-i18n",
+  "repo": "blastoinc/vibe-desktop",
+  "revision": 1,
+  "purpose": "Localize Blasto Vibe Desktop in English and Spanish. Negotiate the language, keep both catalogs in parity, and format dates and times with Intl.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Update both catalogs together.",
+      "Keep spec/i18n.json as the existing localization contract used by tests."
+    ]
+  },
+  "architecture": {
+    "boundaries": [
+      "Catalogs live in src/shared/locales/{language}.json.",
+      "Surfaces: shell, titles, menus, tray, contextMenu, downloads, notifications, updates, OAuth/SSO callbacks, Core sign-in and find.",
+      "Workspace sync uses persist:blasto-vibe, Accept-Language, blastoDesktop.onLocaleChanged and the blasto:locale-change event."
+    ],
+    "client_parity": {
+      "counterpart_repo": "blastoinc/pulse",
+      "rules": [
+        "Default language is en. Supported languages are en and es.",
+        "Intl locales are en-US and es-ES. Language tags are BCP-47."
+      ]
+    }
+  },
+  "invariants": [
+    { "id": "key-parity", "rule": "Require matching keys and placeholder multisets. Placeholders use {{name}}. Translations must be nonempty.", "severity": "must" },
+    { "id": "spanish-copy", "rule": "Use plain, neutral Latin American Spanish with formal usted throughout. Avoid em dashes except as empty-value symbols.", "severity": "must" },
+    { "id": "negotiation", "rule": "Prefer the saved preference, then app.getPreferredSystemLanguages(), then app.getLocale(), then en. Skip invalid system tags and match BCP-47 primary subtags.", "severity": "must" },
+    { "id": "datetime", "rule": "Format dates and times with Intl.DateTimeFormat using dateStyle medium and timeStyle short.", "severity": "must" },
+    { "id": "accept-language", "rule": "Send Accept-Language en-US,en;q=0.9 or es-ES,es;q=0.9 on workspace requests.", "severity": "must" },
+    { "id": "help-keys", "rule": "Keep help menu keys help, documentation and helpAssistant in both catalogs.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}

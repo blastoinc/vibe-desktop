@@ -1,0 +1,33 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-desktop-packaging",
+  "repo": "blastoinc/vibe-desktop",
+  "revision": 1,
+  "purpose": "Ship compiled, minified desktop packages for macOS, Windows and Linux. Keep signing optional except for tagged draft releases, and never include source in customer packages.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["App ID remains dev.blasto.vibe.desktop. Product name remains Blasto Vibe Desktop."]
+  },
+  "architecture": {
+    "boundaries": [
+      "Package entry is dist-app/main.js.",
+      "Allowed contents: dist-app, assets PNG files, LICENSE and package.json.",
+      "macOS targets dmg and zip for arm64 and x64. Windows target is nsis x64. Linux targets AppImage and deb x64.",
+      "Resolve app files through src/main/paths.js in development and compiled names in packages."
+    ]
+  },
+  "invariants": [
+    { "id": "compiled-only", "rule": "Customer packages contain only compiled, minified output. Never ship source, source maps, tests, specs, scripts or node_modules.", "severity": "must" },
+    { "id": "bundle-entries", "rule": "Add new entry points to scripts/bundle-app.js and scripts/verify-compiled.js and keep verification in CI and release workflows.", "severity": "must" },
+    { "id": "protocol", "rule": "Register the blasto-vibe protocol. Packaged apps set themselves as the default protocol client.", "severity": "must" },
+    { "id": "signing-default", "rule": "Packages are unsigned by default. A signed run fails if credentials are missing and never falls back to unsigned packages.", "severity": "must" },
+    { "id": "release-gate", "rule": "A pushed v* tag creates a draft release only when RELEASE_TOKEN is set, the tag matches package.json, and every platform builds, signs and verifies.", "severity": "must" },
+    { "id": "hardened", "rule": "macOS packages use hardened runtime and the entitlements in build/entitlements.mac.plist.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}

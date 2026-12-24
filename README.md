@@ -42,4 +42,4 @@ GitHub Actions installs dependencies, syntax-checks JavaScript and runs the Node
 
 Packages are unsigned by default. To turn on signing, see the [signing setup guide](docs/SIGNING.md).
 
-See [web parity](docs/WEB_PARITY.md), [service contract](spec/service.json), [localization contract](spec/i18n.json) and [release guide](docs/DESKTOP_RELEASE.md).
+See [web parity](docs/WEB_PARITY.md), [service contract](spec/service.json), [localization contract](spec/i18n.json), the [BlastoSpec files](spec/service.blastospec) under `spec/`, and [release guide](docs/DESKTOP_RELEASE.md).

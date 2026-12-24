@@ -1,0 +1,45 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-desktop-auth",
+  "repo": "blastoinc/vibe-desktop",
+  "revision": 1,
+  "purpose": "Start GitHub or Cloudflare sign-in in the system browser and return a single-use callback to the active workspace main frame. Token-only protocol links need confirmation.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Keep GitHub and Cloudflare sign-in unchanged for workspaces without Core."]
+  },
+  "architecture": {
+    "boundaries": [
+      "Providers are /api/auth/github and /api/auth/cloudflare.",
+      "Loopback binds 127.0.0.1 on an ephemeral port at /callback for up to three minutes.",
+      "The protocol alternative is blasto-vibe://auth/callback.",
+      "Pending credentials stay in memory for up to one minute and go only to the active workspace main frame."
+    ]
+  },
+  "invariants": [
+    { "id": "providers", "rule": "Accept only github or cloudflare and only loopback or protocol transports.", "severity": "must" },
+    { "id": "callback-parse", "rule": "Parse blasto-vibe://auth/callback query keys token, code and state only. Reject duplicates, whitespace, fragments, backslashes and bad percent encoding. Length limit is 8192.", "severity": "must" },
+    { "id": "code-state", "rule": "A code requires a matching live flow state. A token without a code may omit state only after the user confirms the workspace host.", "severity": "must" },
+    { "id": "loopback-host", "rule": "Accept a loopback callback only for GET, Host 127.0.0.1:<port>, matching state, and the expected path.", "severity": "must" },
+    { "id": "direct-nav", "rule": "Direct navigation to the bare provider endpoint starts loopback sign-in and does not load that URL in the window.", "severity": "must" },
+    { "id": "bridge", "rule": "The workspace registers onAuthCallback before startOAuthFlow. Core sign-in does not call onAuthCallback.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "vibe",
+      "interface": "vibe.workspace.v1",
+      "api_version": "v1",
+      "required_capabilities": [],
+      "required_endpoints": [
+        { "method": "GET", "path": "/api/auth/github" },
+        { "method": "GET", "path": "/api/auth/cloudflare" }
+      ],
+      "fallback_behavior": "If the browser cannot open, sign-in fails and the flow is cancelled. The workspace handler must redeem the result and establish its own session."
+    }
+  ]
+}

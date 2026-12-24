@@ -1,0 +1,35 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-desktop-native",
+  "repo": "blastoinc/vibe-desktop",
+  "revision": 1,
+  "purpose": "Provide native menus, tray, find, downloads, notifications, repository picker and context menu for the active workspace without exposing filesystem or IPC primitives.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Native methods stay behind the validated preload bridge."]
+  },
+  "architecture": {
+    "boundaries": [
+      "File menu: launcher CmdOrCtrl+K, ideas CmdOrCtrl+Shift+I, desktop settings CmdOrCtrl+,, optional Core sign-in and sign-out, close, and quit on Windows and Linux.",
+      "Navigate menu: back, forward, and numbered views 1 through 8.",
+      "View menu: find CmdOrCtrl+F, reload, zoom, fullscreen and language.",
+      "Tray shows the workspace host and status, and can open, launch, change language or quit."
+    ]
+  },
+  "invariants": [
+    { "id": "folder", "rule": "chooseRepository returns a normalized absolute path and folder name, or null on cancel. File operations remain unavailable.", "severity": "must" },
+    { "id": "notify", "rule": "notify accepts a nonempty body of at most 512 characters and a valid deep link. Clicks focus the window and open the route only while the same workspace is active.", "severity": "must" },
+    { "id": "downloads", "rule": "Allow downloads only from the active workspace. Sanitize the suggested name, use the native save dialog, and notify start, halfway progress, completion or interruption.", "severity": "must" },
+    { "id": "filename", "rule": "Download names drop directories, replace control and reserved characters, trim dots and spaces, cap at 80 characters, and prefix Windows device names.", "severity": "must" },
+    { "id": "find", "rule": "Find queries are strings of at most 512 characters from the find panel main frame. Empty query clears the selection. Navigation closes the panel.", "severity": "must" },
+    { "id": "context-menu", "rule": "Context menu offers spelling suggestions, edit roles, and copy for https, http or mailto links.", "severity": "must" },
+    { "id": "recent-projects", "rule": "Remember a project ID when the workspace navigates to /projects/<id>.", "severity": "must" },
+    { "id": "sso-menu", "rule": "Show Core sign-in and sign-out in the File menu only when Core is enabled for the current workspace.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}
