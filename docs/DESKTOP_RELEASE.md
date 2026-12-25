@@ -3,16 +3,16 @@
 ## Prepare
 
 1. Review the version in package.json and the provider in electron-builder.yml. The app ID must remain `dev.blasto.vibe.desktop`. The provider targets `blastoinc/vibe-desktop`.
-2. Run **Desktop release** manually on a trusted ref. Each native runner uses Node 22, installs dependencies, checks syntax and runs tests before packaging. It uploads installers only after checking that each `app.asar` contains nothing but compiled output. Manual runs never create a release, even on a tag. They are unsigned unless you check **Sign the packages**. A signed run fails if any credential is missing. Download each runner’s installer artifacts and update metadata from Actions.
-3. Configure signing with the [setup guide](SIGNING.md). Restrict release access and protect version tags. Keep certificates and credentials out of the checkout.
+2. Run **Desktop release** manually on a trusted ref. Each native runner uses Node 22, installs dependencies, checks syntax and runs tests before packaging. It uploads installers only after checking that each `app.asar` contains nothing but compiled output. Manual runs never create a release, even on a tag. They always sign and fail if any secret or variable is missing. Download each runner’s installer artifacts and update metadata from Actions.
+3. Configure signing with the [setup guide](CODE_SIGNING.md). Restrict release access and protect version tags. Keep certificates and credentials out of the checkout.
 
 ## Platform requirements
 
 | Runner | Deliverables | Credentials and checks |
 | --- | --- | --- |
-| macOS | arm64 and x64 DMG and ZIP | [Developer ID and notarization](SIGNING.md#mac-developer-id-and-notarization). |
-| Windows | x64 NSIS EXE | [Azure Artifact Signing](SIGNING.md#windows-azure-artifact-signing). The build signs the app executable and the NSIS installer, then verifies the timestamp. |
-| Linux | x64 AppImage and deb | [GPG signatures](SIGNING.md#linux-gpg). Check executable permissions for AppImage and package metadata for deb. Desktop integration is needed for the AppImage protocol association. Verify the `.asc` files, `SHA256SUMS` and `blasto-release-key.asc`. |
+| macOS | arm64 and x64 DMG and ZIP | [Developer ID and notarization](CODE_SIGNING.md#mac-developer-id-and-notarization). The build staples both the app and the DMG. |
+| Windows | x64 NSIS EXE | [Azure Artifact Signing](CODE_SIGNING.md#windows-azure-artifact-signing). The build signs the app executable and the NSIS installer, then verifies the timestamp. |
+| Linux | x64 AppImage and deb | [GPG signatures](CODE_SIGNING.md#linux-gpg). Check executable permissions for AppImage and package metadata for deb. Desktop integration is needed for the AppImage protocol association. Verify the `.asc` files, `SHA256SUMS` and `blasto-release-key.asc`. |
 
 Review the hardened runtime entitlements in build/entitlements.mac.plist before distribution. The baseline grants JIT for Chromium. Verify the Developer ID signature, notarization and Gatekeeper acceptance for both architectures. Preserve the ZIPs for the macOS updater. On Windows, verify Authenticode on the installer and installed application. Keep the signing identity consistent across upgrades.
 
@@ -20,7 +20,7 @@ Review the hardened runtime entitlements in build/entitlements.mac.plist before 
 
 GitHub Releases in this private repository are the internal record of what was built. Customers cannot open them.
 
-Set RELEASE_TOKEN to a repository-scoped token with contents write permission. A pushed tag matching the package version, for example `v1.0.0`, always signs every platform and fails if any signing credential is missing. With RELEASE_TOKEN, the same run then creates a draft release after every platform builds, signs and verifies. Without the token, a signed tag still uploads Actions artifacts and does not create a draft.
+Set RELEASE_TOKEN to a repository-scoped token with contents write permission. A pushed tag matching the package version, for example `v1.0.0`, always signs every platform and fails if any signing secret or variable is missing. With RELEASE_TOKEN, the same run then creates a draft release after every platform builds, signs and verifies. Without the token, a signed tag still uploads Actions artifacts and does not create a draft.
 
 Verify all architectures, installers, signatures, blockmaps and generated latest metadata in the draft. Check the Linux files against `SHA256SUMS` and `SHA256SUMS.asc`, and check every uploaded file against `Blasto-Vibe-Desktop-<version>-SHA256SUMS.txt`. Check installation, deep links, recovery and upgrade from the preceding signed version in release validation infrastructure. Publish the complete draft manually. To rebuild a tag, delete its draft first.
 

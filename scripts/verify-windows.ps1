@@ -10,8 +10,10 @@ foreach ($file in $Path) {
     if ([string]::IsNullOrWhiteSpace($name)) {
         throw "The publisher of $file is missing."
     }
-    if (![string]::IsNullOrWhiteSpace($env:WINDOWS_PUBLISHER_NAME) -and $name -cne $env:WINDOWS_PUBLISHER_NAME) {
-        throw "The publisher of $file differs from WINDOWS_PUBLISHER_NAME."
+    $expected = $env:AZURE_SIGNER_NAME
+    if ([string]::IsNullOrWhiteSpace($expected)) { $expected = $env:WINDOWS_PUBLISHER_NAME }
+    if (![string]::IsNullOrWhiteSpace($expected) -and $name -cne $expected.Trim()) {
+        throw "The publisher of $file differs from the expected publisher."
     }
     Write-Output "Verified $file"
 }

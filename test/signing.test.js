@@ -8,9 +8,11 @@ const { parse } = require('yaml')
 const { CREDENTIALS, requireCredentials, signedConfig, applySigningEnv } = require('../scripts/signing')
 const { PUBLIC_KEY, SUMS, afterAllArtifactBuild, signPackages } = require('../scripts/sign-linux')
 const { embedWindowsPublisher } = require('../scripts/embed-windows-publisher')
+const { updateMacUpdateMetadata, fileSha512 } = require('../scripts/notarize-macos')
 const { scripts } = require('../package.json')
 const read = file => fs.readFileSync(file, 'utf8')
-const complete = platform => Object.fromEntries(Object.keys(CREDENTIALS[platform]).map(name => [name, 'set']))
+const complete = platform => Object.fromEntries(Object.keys(CREDENTIALS[platform]).map(name =>
+  [name, name === 'APPLE_TEAM_ID' ? 'ABCDE12345' : 'set']))
 
 test('signing fails when any credential is missing or blank', () => {
   for (const [platform, settings] of Object.entries(CREDENTIALS)) {
@@ -23,6 +25,8 @@ test('signing fails when any credential is missing or blank', () => {
     }
   }
   assert.throws(() => requireCredentials('freebsd', {}), /not supported/)
+  assert.throws(() => signedConfig('darwin', { ...complete('darwin'), APPLE_TEAM_ID: 'short' }),
+    /variable APPLE_TEAM_ID/)
 })
 
 test('signed builds require a signature on every platform', () => {
@@ -39,6 +43,8 @@ test('signed builds require a signature on every platform', () => {
   assert.equal(app.signtoolOptions.sign, undefined)
   const published = signedConfig('win32', { ...complete('win32'), WINDOWS_PUBLISHER_NAME: 'Example Publisher' }).win
   assert.equal(published.signtoolOptions.publisherName, 'Example Publisher')
+  const pinned = signedConfig('win32', { ...complete('win32'), AZURE_SIGNER_NAME: 'Blasto Inc' }).win
+  assert.equal(pinned.signtoolOptions.publisherName, 'Blasto Inc')
   for (const platform of Object.keys(CREDENTIALS)) {
     assert.equal(signedConfig(platform, complete(platform)).extends, './electron-builder.yml')
   }
@@ -55,6 +61,7 @@ test('macOS signing maps the uniform secrets onto electron-builder and notarytoo
   assert.equal(env.CSC_LINK, 'set')
   assert.equal(env.CSC_KEY_PASSWORD, 'set')
   assert.equal(env.APPLE_API_ISSUER, 'set')
+  assert.equal(env.APPLE_TEAM_ID, 'ABCDE12345')
   assert.equal(path.basename(env.APPLE_API_KEY), 'AuthKey_KEY123.p8')
   assert.match(read(env.APPLE_API_KEY), /BEGIN PRIVATE KEY/)
 })
@@ -65,18 +72,24 @@ test('packages are unsigned by default and no build script publishes', () => {
   assert.doesNotMatch(read('electron-builder.yml'), /forceCodeSigning|signtoolOptions|azureSignOptions/)
   const source = read('.github/workflows/release.yml')
   const workflow = parse(source)
-  assert.equal(workflow.on.workflow_dispatch.inputs.sign.type, 'boolean')
-  assert.equal(workflow.on.workflow_dispatch.inputs.sign.default, false)
+  assert.ok('workflow_dispatch' in workflow.on)
+  assert.equal(workflow.on.workflow_dispatch?.inputs, undefined)
   const { steps } = workflow.jobs.package
   assert.equal(steps.find(step => step.run === 'npm run build').if, "env.SIGN != 'true'")
   for (const step of steps) {
-    if (/secrets\.|azure\//.test(JSON.stringify(step))) assert.match(step.if, /^env\.SIGN == 'true'/, step.name)
+    if (/secrets\.|vars\.|azure\//.test(JSON.stringify(step))) assert.match(step.if, /^env\.SIGN == 'true'/, step.name)
   }
   assert.equal(workflow.jobs.draft.if, "needs.plan.outputs.draft == 'true'")
   assert.match(source, /Tagged releases are never unsigned/)
+  assert.match(source, /Release tags and manual release builds are never unsigned/)
   assert.match(source, /node scripts\/embed-windows-publisher\.js dist\/win-unpacked/)
+  assert.match(source, /node scripts\/notarize-macos\.js dist/)
   assert.ok(source.indexOf('embed-windows-publisher.js') < source.indexOf('--prepackaged dist/win-unpacked'))
-  assert.doesNotMatch(source, /WIN_CERTIFICATE|WIN_PASSWORD|MAC_CERTIFICATE|MAC_PASSWORD|APPLE_APP_SPECIFIC_PASSWORD|AZURE_SIGNER_NAME|vars\.(AZURE_|LINUX_GPG_)/)
+  assert.doesNotMatch(source, /WIN_CERTIFICATE|WIN_PASSWORD|MAC_CERTIFICATE|MAC_PASSWORD|APPLE_APP_SPECIFIC_PASSWORD|environment:|secrets\.AZURE_(CLIENT_ID|TENANT_ID|SUBSCRIPTION_ID|SIGNING_)|secrets\.APPLE_API_KEY_ID|secrets\.APPLE_API_ISSUER_ID|vars\.LINUX_GPG_/)
+  assert.match(source, /vars\.AZURE_CLIENT_ID/)
+  assert.match(source, /vars\.APPLE_TEAM_ID/)
+  assert.match(source, /secrets\.AZURE_SIGNER_NAME/)
+  assert.match(source, /timestamp-rfc3161: http:\/\/timestamp\.acs\.microsoft\.com/)
 })
 
 test('the signed Windows app keeps the verified publisher in app-update.yml', t => {
@@ -92,9 +105,40 @@ test('the signed Windows app keeps the verified publisher in app-update.yml', t 
   assert.throws(() => embedWindowsPublisher(path.join(dir, 'missing'), 'Example Publisher'), /app-update\.yml/)
 })
 
+test('stapled DMGs refresh latest-mac.yml checksums and sizes', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mac-meta-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const dmg = path.join(dir, 'Blasto-Vibe-Desktop-1.0.0-arm64.dmg')
+  fs.writeFileSync(dmg, 'stapled-dmg')
+  fs.writeFileSync(`${dmg}.blockmap`, 'blockmap')
+  fs.writeFileSync(path.join(dir, 'latest-mac.yml'), [
+    'version: 1.0.0',
+    'files:',
+    '  - url: Blasto-Vibe-Desktop-1.0.0-arm64.dmg',
+    '    sha512: stale',
+    '    size: 1',
+    '    blockMapSize: 1',
+    '  - url: Blasto-Vibe-Desktop-1.0.0-arm64-mac.zip',
+    '    sha512: zip-hash',
+    '    size: 9',
+    'path: Blasto-Vibe-Desktop-1.0.0-arm64-mac.zip',
+    'sha512: zip-hash',
+    ''
+  ].join('\n'))
+  updateMacUpdateMetadata(dir, [dmg])
+  const config = parse(read(path.join(dir, 'latest-mac.yml')))
+  assert.equal(config.files[0].sha512, fileSha512(dmg))
+  assert.equal(config.files[0].size, fs.statSync(dmg).size)
+  assert.equal(config.files[0].blockMapSize, fs.statSync(`${dmg}.blockmap`).size)
+  assert.equal(config.files[1].sha512, 'zip-hash')
+  assert.equal(config.sha512, 'zip-hash')
+})
+
 test('the workflow and setup guide cover every signing setting', () => {
   const workflow = read('.github/workflows/release.yml')
-  const guide = read('docs/SIGNING.md')
+  const guide = read('docs/CODE_SIGNING.md')
+  assert.match(guide, /`AZURE_SIGNER_NAME`/)
+  assert.match(read('docs/SIGNING.md'), /CODE_SIGNING\.md/)
   for (const settings of Object.values(CREDENTIALS)) {
     for (const [name, setting] of Object.entries(settings)) {
       const [kind, key] = setting.split(' ')

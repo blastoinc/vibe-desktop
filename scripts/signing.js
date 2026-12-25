@@ -2,14 +2,15 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 
-// Environment variable → the GitHub Actions secret that supplies it.
+// Environment variable → the GitHub Actions secret or variable that supplies it.
 const CREDENTIALS = {
   darwin: {
     MACOS_CERTIFICATE_P12: 'secret MACOS_CERTIFICATE_P12',
     MACOS_CERTIFICATE_PASSWORD: 'secret MACOS_CERTIFICATE_PASSWORD',
     APPLE_API_KEY_P8: 'secret APPLE_API_KEY_P8',
-    APPLE_API_KEY_ID: 'secret APPLE_API_KEY_ID',
-    APPLE_API_ISSUER_ID: 'secret APPLE_API_ISSUER_ID'
+    APPLE_API_KEY_ID: 'variable APPLE_API_KEY_ID',
+    APPLE_API_ISSUER_ID: 'variable APPLE_API_ISSUER_ID',
+    APPLE_TEAM_ID: 'variable APPLE_TEAM_ID'
   },
   linux: {
     LINUX_GPG_PRIVATE_KEY: 'secret LINUX_GPG_PRIVATE_KEY',
@@ -17,12 +18,12 @@ const CREDENTIALS = {
     LINUX_GPG_FINGERPRINT: 'secret LINUX_GPG_FINGERPRINT'
   },
   win32: {
-    AZURE_CLIENT_ID: 'secret AZURE_CLIENT_ID',
-    AZURE_TENANT_ID: 'secret AZURE_TENANT_ID',
-    AZURE_SUBSCRIPTION_ID: 'secret AZURE_SUBSCRIPTION_ID',
-    AZURE_SIGNING_ENDPOINT: 'secret AZURE_SIGNING_ENDPOINT',
-    AZURE_SIGNING_ACCOUNT: 'secret AZURE_SIGNING_ACCOUNT',
-    AZURE_CERTIFICATE_PROFILE: 'secret AZURE_CERTIFICATE_PROFILE'
+    AZURE_CLIENT_ID: 'variable AZURE_CLIENT_ID',
+    AZURE_TENANT_ID: 'variable AZURE_TENANT_ID',
+    AZURE_SUBSCRIPTION_ID: 'variable AZURE_SUBSCRIPTION_ID',
+    AZURE_SIGNING_ENDPOINT: 'variable AZURE_SIGNING_ENDPOINT',
+    AZURE_SIGNING_ACCOUNT: 'variable AZURE_SIGNING_ACCOUNT',
+    AZURE_CERTIFICATE_PROFILE: 'variable AZURE_CERTIFICATE_PROFILE'
   }
 }
 
@@ -31,7 +32,10 @@ function requireCredentials(platform = process.platform, env = process.env) {
   if (!settings) throw new Error(`Signing is not supported on ${platform}.`)
   const missing = Object.keys(settings).filter(name => !env[name]?.trim())
   if (missing.length) {
-    throw new Error(`Signing is on, but these are missing: ${missing.map(name => settings[name]).join(', ')}. See docs/SIGNING.md.`)
+    throw new Error(`Signing is on, but these are missing: ${missing.map(name => settings[name]).join(', ')}. See docs/CODE_SIGNING.md.`)
+  }
+  if (platform === 'darwin' && !/^[A-Z0-9]{10}$/.test(env.APPLE_TEAM_ID.trim())) {
+    throw new Error('Signing is on, but variable APPLE_TEAM_ID must be the 10-character Apple Team ID. See docs/CODE_SIGNING.md.')
   }
 }
 
@@ -59,6 +63,10 @@ function applySigningEnv(platform = process.platform, env = process.env) {
     )
     env.APPLE_API_KEY = key
     env.APPLE_API_ISSUER = env.APPLE_API_ISSUER_ID
+    env.APPLE_TEAM_ID = env.APPLE_TEAM_ID.trim()
+  }
+  if (platform === 'win32' && env.AZURE_SIGNER_NAME?.trim()) {
+    env.WINDOWS_PUBLISHER_NAME = env.AZURE_SIGNER_NAME.trim()
   }
   return env
 }
@@ -73,12 +81,13 @@ function signedConfig(platform = process.platform, env = process.env) {
   if (platform === 'win32') {
     // The workflow builds the app first, signs it with the Azure action, then builds the installer around it.
     const appOnly = env.WINDOWS_SIGNING_STAGE === 'app'
+    const publisher = env.AZURE_SIGNER_NAME?.trim() || env.WINDOWS_PUBLISHER_NAME?.trim()
     config.win = {
       forceCodeSigning: !appOnly,
       signtoolOptions: {
         signingHashAlgorithms: ['sha256'],
         ...(!appOnly && { sign: './scripts/sign-windows.js' }),
-        ...(env.WINDOWS_PUBLISHER_NAME?.trim() && { publisherName: env.WINDOWS_PUBLISHER_NAME.trim() })
+        ...(publisher && { publisherName: publisher })
       }
     }
   }

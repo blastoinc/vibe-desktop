@@ -10,11 +10,6 @@ on:
       - package.json
       - scripts/**
   workflow_dispatch:
-    inputs:
-      sign:
-        description: Sign the packages. Fails if signing credentials are missing.
-        type: boolean
-        default: false
 permissions:
   contents: read
 jobs:
@@ -28,10 +23,13 @@ jobs:
       - name: Choose signed or unsigned packages
         id: plan
         env:
-          SIGN: ${{ inputs.sign || false }}
           RELEASE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
           DRAFT: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && secrets.RELEASE_TOKEN != '' }}
         run: |
+          SIGN=false
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+            SIGN=true # Release tags and manual release builds are never unsigned.
+          fi
           if [[ "$RELEASE" == true ]]; then
             if [[ "$GITHUB_REF_NAME" != "v$(jq -r .version package.json)" ]]; then
               echo "::error::The tag must match the version in package.json."
@@ -70,17 +68,19 @@ jobs:
           MACOS_CERTIFICATE_P12: ${{ runner.os == 'macOS' && secrets.MACOS_CERTIFICATE_P12 || '' }}
           MACOS_CERTIFICATE_PASSWORD: ${{ runner.os == 'macOS' && secrets.MACOS_CERTIFICATE_PASSWORD || '' }}
           APPLE_API_KEY_P8: ${{ runner.os == 'macOS' && secrets.APPLE_API_KEY_P8 || '' }}
-          APPLE_API_KEY_ID: ${{ runner.os == 'macOS' && secrets.APPLE_API_KEY_ID || '' }}
-          APPLE_API_ISSUER_ID: ${{ runner.os == 'macOS' && secrets.APPLE_API_ISSUER_ID || '' }}
+          APPLE_API_KEY_ID: ${{ runner.os == 'macOS' && vars.APPLE_API_KEY_ID || '' }}
+          APPLE_API_ISSUER_ID: ${{ runner.os == 'macOS' && vars.APPLE_API_ISSUER_ID || '' }}
+          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && vars.APPLE_TEAM_ID || '' }}
           LINUX_GPG_PRIVATE_KEY: ${{ runner.os == 'Linux' && secrets.LINUX_GPG_PRIVATE_KEY || '' }}
           LINUX_GPG_PASSPHRASE: ${{ runner.os == 'Linux' && secrets.LINUX_GPG_PASSPHRASE || '' }}
           LINUX_GPG_FINGERPRINT: ${{ runner.os == 'Linux' && secrets.LINUX_GPG_FINGERPRINT || '' }}
-          AZURE_CLIENT_ID: ${{ runner.os == 'Windows' && secrets.AZURE_CLIENT_ID || '' }}
-          AZURE_TENANT_ID: ${{ runner.os == 'Windows' && secrets.AZURE_TENANT_ID || '' }}
-          AZURE_SUBSCRIPTION_ID: ${{ runner.os == 'Windows' && secrets.AZURE_SUBSCRIPTION_ID || '' }}
-          AZURE_SIGNING_ENDPOINT: ${{ runner.os == 'Windows' && secrets.AZURE_SIGNING_ENDPOINT || '' }}
-          AZURE_SIGNING_ACCOUNT: ${{ runner.os == 'Windows' && secrets.AZURE_SIGNING_ACCOUNT || '' }}
-          AZURE_CERTIFICATE_PROFILE: ${{ runner.os == 'Windows' && secrets.AZURE_CERTIFICATE_PROFILE || '' }}
+          AZURE_CLIENT_ID: ${{ runner.os == 'Windows' && vars.AZURE_CLIENT_ID || '' }}
+          AZURE_TENANT_ID: ${{ runner.os == 'Windows' && vars.AZURE_TENANT_ID || '' }}
+          AZURE_SUBSCRIPTION_ID: ${{ runner.os == 'Windows' && vars.AZURE_SUBSCRIPTION_ID || '' }}
+          AZURE_SIGNING_ENDPOINT: ${{ runner.os == 'Windows' && vars.AZURE_SIGNING_ENDPOINT || '' }}
+          AZURE_SIGNING_ACCOUNT: ${{ runner.os == 'Windows' && vars.AZURE_SIGNING_ACCOUNT || '' }}
+          AZURE_CERTIFICATE_PROFILE: ${{ runner.os == 'Windows' && vars.AZURE_CERTIFICATE_PROFILE || '' }}
+          AZURE_SIGNER_NAME: ${{ runner.os == 'Windows' && secrets.AZURE_SIGNER_NAME || '' }}
         run: node scripts/signing.js
       - run: npm install --no-audit --no-fund
       - run: npm run lint:syntax
@@ -94,19 +94,10 @@ jobs:
         if: env.SIGN == 'true' && runner.os != 'Windows'
         env: *signing
         run: npm run build:signed
-      - name: Verify Developer ID signatures and notarization
+      - name: Notarize, staple and verify macOS packages
         if: env.SIGN == 'true' && runner.os == 'macOS'
-        shell: bash
-        run: |
-          for app in dist/mac*/*.app; do
-            codesign --verify --deep --strict --verbose=2 "$app"
-            details=$(codesign --display --verbose=2 "$app" 2>&1)
-            grep -F 'Authority=Developer ID Application: ' <<< "$details"
-            grep -E 'flags=.*runtime' <<< "$details"
-            grep -E '^TeamIdentifier=[A-Z0-9]{10}$' <<< "$details"
-            xcrun stapler validate "$app"
-            spctl --assess --type execute --verbose "$app"
-          done
+        env: *signing
+        run: node scripts/notarize-macos.js dist
 
       - name: Build the Windows app before signing
         if: env.SIGN == 'true' && runner.os == 'Windows'
@@ -119,16 +110,16 @@ jobs:
         env:
           AZURE_CORE_OUTPUT: none
         with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - name: Sign the Windows app
         if: env.SIGN == 'true' && runner.os == 'Windows'
         uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2
         with:
-          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
-          signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
-          certificate-profile-name: ${{ secrets.AZURE_CERTIFICATE_PROFILE }}
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_CERTIFICATE_PROFILE }}
           files-folder: ${{ github.workspace }}\dist\win-unpacked
           files-folder-filter: exe
           files-folder-recurse: true
