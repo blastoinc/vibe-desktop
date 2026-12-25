@@ -3,6 +3,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { execFileSync, spawnSync } = require('node:child_process')
+const { parse, stringify } = require('yaml')
 const { applySigningEnv } = require('./signing')
 
 function run(command, args, options = {}) {
@@ -96,6 +97,48 @@ function verifyDmg(dmg, teamId) {
   run('spctl', ['--assess', '--type', 'open', '--context', 'context:primary-signature', '--verbose', dmg])
 }
 
+function fileSha512(file) {
+  return crypto.createHash('sha512').update(fs.readFileSync(file)).digest('base64')
+}
+
+function appBuilderPath() {
+  const search = [path.join(__dirname, '..')]
+  try { search.push(path.dirname(require.resolve('electron-builder'))) } catch {}
+  for (const from of search) {
+    try {
+      const resolved = require(require.resolve('app-builder-bin', { paths: [from] })).appBuilderPath
+      if (resolved) return resolved
+    } catch {}
+  }
+  throw new Error('app-builder is missing. Install dependencies before refreshing DMG metadata.')
+}
+
+function rebuildDmgBlockmaps(dmgs) {
+  const builder = appBuilderPath()
+  for (const dmg of dmgs) {
+    execFileSync(builder, ['blockmap', '--input', dmg, '--output', `${dmg}.blockmap`], { stdio: 'inherit' })
+  }
+}
+
+function updateMacUpdateMetadata(outDir, dmgs) {
+  const latest = path.join(outDir, 'latest-mac.yml')
+  if (!fs.existsSync(latest)) throw new Error(`${latest} is missing.`)
+  const config = parse(fs.readFileSync(latest, 'utf8')) || {}
+  const byName = Object.fromEntries(dmgs.map(dmg => [path.basename(dmg), dmg]))
+  const refresh = entry => {
+    const dmg = entry && byName[entry.url]
+    if (!dmg) return
+    entry.sha512 = fileSha512(dmg)
+    entry.size = fs.statSync(dmg).size
+    const blockmap = `${dmg}.blockmap`
+    if (fs.existsSync(blockmap)) entry.blockMapSize = fs.statSync(blockmap).size
+  }
+  for (const entry of config.files || []) refresh(entry)
+  if (byName[config.path]) config.sha512 = fileSha512(byName[config.path])
+  fs.writeFileSync(latest, stringify(config))
+  return latest
+}
+
 function notarizeMacos(outDir = 'dist', env = process.env) {
   applySigningEnv('darwin', env)
   const apps = list(outDir, file => file.endsWith('.app'))
@@ -112,6 +155,8 @@ function notarizeMacos(outDir = 'dist', env = process.env) {
       notarize(dmg, env)
       run('xcrun', ['stapler', 'staple', dmg])
     }
+    rebuildDmgBlockmaps(dmgs)
+    updateMacUpdateMetadata(outDir, dmgs)
     for (const app of apps) verifyApp(app, env.APPLE_TEAM_ID)
     for (const dmg of dmgs) verifyDmg(dmg, env.APPLE_TEAM_ID)
   } finally {
@@ -121,7 +166,7 @@ function notarizeMacos(outDir = 'dist', env = process.env) {
   }
 }
 
-module.exports = { notarizeMacos, verifyApp, verifyDmg }
+module.exports = { notarizeMacos, verifyApp, verifyDmg, updateMacUpdateMetadata, fileSha512 }
 
 if (require.main === module) {
   try {

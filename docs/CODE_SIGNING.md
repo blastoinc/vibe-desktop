@@ -63,7 +63,7 @@ gh variable set APPLE_TEAM_ID
 
 Move the P12 and P8 to your password manager and delete the local copies.
 
-The build signs the arm64 and x64 apps with Developer ID, the hardened runtime and a secure timestamp. It sends each app to Apple with `notarytool` and the App Store Connect API key, then staples the ticket to the app. It signs each DMG with the same certificate and timestamp, notarizes the DMG, and staples the ticket to the DMG. It then checks `codesign --verify --deep --strict`, `xcrun stapler validate` on the app and the DMG, and `spctl --assess`.
+The build signs the arm64 and x64 apps with Developer ID, the hardened runtime and a secure timestamp. It sends each app to Apple with `notarytool` and the App Store Connect API key, then staples the ticket to the app. It signs each DMG with the same certificate and timestamp, notarizes the DMG, and staples the ticket to the DMG. After stapling, it rebuilds each DMG blockmap and rewrites the matching checksums and sizes in `latest-mac.yml`. It then checks `codesign --verify --deep --strict`, `xcrun stapler validate` on the app and the DMG, and `spctl --assess`.
 
 ## Linux: GPG
 

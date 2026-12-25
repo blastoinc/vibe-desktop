@@ -8,6 +8,7 @@ const { parse } = require('yaml')
 const { CREDENTIALS, requireCredentials, signedConfig, applySigningEnv } = require('../scripts/signing')
 const { PUBLIC_KEY, SUMS, afterAllArtifactBuild, signPackages } = require('../scripts/sign-linux')
 const { embedWindowsPublisher } = require('../scripts/embed-windows-publisher')
+const { updateMacUpdateMetadata, fileSha512 } = require('../scripts/notarize-macos')
 const { scripts } = require('../package.json')
 const read = file => fs.readFileSync(file, 'utf8')
 const complete = platform => Object.fromEntries(Object.keys(CREDENTIALS[platform]).map(name =>
@@ -102,6 +103,35 @@ test('the signed Windows app keeps the verified publisher in app-update.yml', t 
   assert.deepEqual(parse(read(file)).publisherName, ['Example Publisher'])
   assert.throws(() => embedWindowsPublisher(dir, ' '), /WINDOWS_PUBLISHER_NAME/)
   assert.throws(() => embedWindowsPublisher(path.join(dir, 'missing'), 'Example Publisher'), /app-update\.yml/)
+})
+
+test('stapled DMGs refresh latest-mac.yml checksums and sizes', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mac-meta-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const dmg = path.join(dir, 'Blasto-Vibe-Desktop-1.0.0-arm64.dmg')
+  fs.writeFileSync(dmg, 'stapled-dmg')
+  fs.writeFileSync(`${dmg}.blockmap`, 'blockmap')
+  fs.writeFileSync(path.join(dir, 'latest-mac.yml'), [
+    'version: 1.0.0',
+    'files:',
+    '  - url: Blasto-Vibe-Desktop-1.0.0-arm64.dmg',
+    '    sha512: stale',
+    '    size: 1',
+    '    blockMapSize: 1',
+    '  - url: Blasto-Vibe-Desktop-1.0.0-arm64-mac.zip',
+    '    sha512: zip-hash',
+    '    size: 9',
+    'path: Blasto-Vibe-Desktop-1.0.0-arm64-mac.zip',
+    'sha512: zip-hash',
+    ''
+  ].join('\n'))
+  updateMacUpdateMetadata(dir, [dmg])
+  const config = parse(read(path.join(dir, 'latest-mac.yml')))
+  assert.equal(config.files[0].sha512, fileSha512(dmg))
+  assert.equal(config.files[0].size, fs.statSync(dmg).size)
+  assert.equal(config.files[0].blockMapSize, fs.statSync(`${dmg}.blockmap`).size)
+  assert.equal(config.files[1].sha512, 'zip-hash')
+  assert.equal(config.sha512, 'zip-hash')
 })
 
 test('the workflow and setup guide cover every signing setting', () => {
