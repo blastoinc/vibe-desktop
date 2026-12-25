@@ -7,6 +7,7 @@ const { execFileSync } = require('node:child_process')
 const { parse } = require('yaml')
 const { CREDENTIALS, requireCredentials, signedConfig, applySigningEnv } = require('../scripts/signing')
 const { PUBLIC_KEY, SUMS, afterAllArtifactBuild, signPackages } = require('../scripts/sign-linux')
+const { embedWindowsPublisher } = require('../scripts/embed-windows-publisher')
 const { scripts } = require('../package.json')
 const read = file => fs.readFileSync(file, 'utf8')
 const complete = platform => Object.fromEntries(Object.keys(CREDENTIALS[platform]).map(name => [name, 'set']))
@@ -73,7 +74,22 @@ test('packages are unsigned by default and no build script publishes', () => {
   }
   assert.equal(workflow.jobs.draft.if, "needs.plan.outputs.draft == 'true'")
   assert.match(source, /Tagged releases are never unsigned/)
+  assert.match(source, /node scripts\/embed-windows-publisher\.js dist\/win-unpacked/)
+  assert.ok(source.indexOf('embed-windows-publisher.js') < source.indexOf('--prepackaged dist/win-unpacked'))
   assert.doesNotMatch(source, /WIN_CERTIFICATE|WIN_PASSWORD|MAC_CERTIFICATE|MAC_PASSWORD|APPLE_APP_SPECIFIC_PASSWORD|AZURE_SIGNER_NAME|vars\.(AZURE_|LINUX_GPG_)/)
+})
+
+test('the signed Windows app keeps the verified publisher in app-update.yml', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'win-publisher-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const resources = path.join(dir, 'resources')
+  fs.mkdirSync(resources)
+  const file = path.join(resources, 'app-update.yml')
+  fs.writeFileSync(file, 'provider: github\nowner: blastoinc\nrepo: vibe-desktop\n')
+  embedWindowsPublisher(dir, 'Example Publisher')
+  assert.deepEqual(parse(read(file)).publisherName, ['Example Publisher'])
+  assert.throws(() => embedWindowsPublisher(dir, ' '), /WINDOWS_PUBLISHER_NAME/)
+  assert.throws(() => embedWindowsPublisher(path.join(dir, 'missing'), 'Example Publisher'), /app-update\.yml/)
 })
 
 test('the workflow and setup guide cover every signing setting', () => {

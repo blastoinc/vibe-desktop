@@ -148,6 +148,8 @@ jobs:
           $signature = Get-AuthenticodeSignature -LiteralPath $app.FullName
           $env:WINDOWS_PUBLISHER_NAME = $signature.SignerCertificate.GetNameInfo(
             [System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false)
+          node scripts/embed-windows-publisher.js dist/win-unpacked "$env:WINDOWS_PUBLISHER_NAME"
+          if ($LASTEXITCODE) { throw 'Writing the Windows publisher into app-update.yml failed.' }
           Remove-Item dist/*.exe, dist/*.blockmap, dist/latest*.yml
           npm run build:signed -- --win --prepackaged dist/win-unpacked
           if ($LASTEXITCODE) { throw 'The installer build failed.' }

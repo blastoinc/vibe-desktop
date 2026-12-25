@@ -128,7 +128,7 @@ gh secret set AZURE_SIGNING_ACCOUNT
 gh secret set AZURE_CERTIFICATE_PROFILE
 ```
 
-The workflow logs in with GitHub's short-lived identity token, so no certificate file or Azure password is stored. `azure/artifact-signing-action` signs the app executable. The installer is then built around the signed app, and the same signing module signs the uninstaller, the elevation helper and the NSIS installer. Every file must have a trusted, timestamped Authenticode signature. Installed apps refuse updates from any other publisher name.
+The workflow logs in with GitHub's short-lived identity token, so no certificate file or Azure password is stored. `azure/artifact-signing-action` signs the app executable. The verified publisher is then written into the unpacked app update configuration, the installer is built around the signed app, and the same signing module signs the uninstaller, the elevation helper and the NSIS installer. Every file must have a trusted, timestamped Authenticode signature. Installed apps refuse updates from any other publisher name.
 
 If login fails with `AADSTS70025` or `AADSTS700213`, no federated credential matches. Compare the subject in the error with step 4 or 5. If login works but signing is denied, check the role from step 3 and allow ten minutes for it to apply.
 
