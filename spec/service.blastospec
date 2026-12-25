@@ -5,10 +5,10 @@
   "theme_preference": ["system", "light", "dark"],
   "theme": {
     "default": "system",
-    "light": "Concept 06 Iridescent Horizon",
-    "dark": "Concept 03 Dusk Atelier",
-    "canvas": { "light": "#F8F7FC", "dark": "#141318" },
-    "accent": { "light": "#7C3AED", "dark": "#FF785A" }
+    "light": "Warm Light",
+    "dark": "Focused Dark",
+    "canvas": { "light": "#FAF9F5", "dark": "#18191B" },
+    "accent": { "light": "#D9481C", "dark": "#F29A75" }
   },
   "requests": ["GET /api/profile/theme", "PUT /api/profile/theme"],
   "policy": [
@@ -16,15 +16,16 @@
     "Keep theme as an additive alias of theme_preference. Default to system and follow the OS appearance.",
     "Expose System, Light and Dark in desktop settings, the View menu and the tray.",
     "Send the Core access token only to the workspace origin. Sync theme_preference through the workspace profile when a session is available. Keep local appearance when Core is absent or the profile request fails.",
-    "Use locked Concept 06 light and Concept 03 dark tokens on the shell, Cross-App Switcher, find panel, sign-in callback and window chrome."
+    "Use the Warm Light and Focused Dark tokens on the shell, Cross-App Switcher, find panel, sign-in callback and window chrome.",
+    "Keep the shell to a title, one short status line and its controls. Do not add explanatory paragraphs."
   ],
   "files": [
     "src/shared/theme.js", "src/main/store.js", "src/main/index.js", "src/main/sync.js", "src/main/menu.js",
     "src/main/tray.js", "src/main/auth.js", "src/main/sso.js", "src/main/find.js", "src/preload/index.js",
     "src/renderer/tokens.css", "src/renderer/shell.html", "src/renderer/shell.css", "src/renderer/shell.js",
     "src/renderer/switcher.html", "src/renderer/switcher.css", "src/renderer/switcher.js",
-    "src/renderer/find.html", "src/renderer/find.css",
+    "src/renderer/find.html", "src/renderer/find.css", "src/preload/find.js",
     "src/shared/locales/en.json", "src/shared/locales/es.json",
-    "spec/service.json", "docs/WEB_PARITY.md", "test/state.test.js", "test/parity.test.js"
+    "spec/service.json", "docs/WEB_PARITY.md", "test/state.test.js", "test/parity.test.js", "test/shell.test.js"
   ]
 }

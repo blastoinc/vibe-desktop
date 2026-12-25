@@ -255,6 +255,7 @@ function bridges() {
     const { workspace, theme, theme_preference, language: preference, recentWorkspaces, projects } = state()
     return { workspace, theme, theme_preference, preference, recentWorkspaces, projects, mode, language, messages: catalogs[language] }
   }
+  handle('state', true, model)
   handle('preference', true, async (key, value) => {
     if ((key === 'theme' || key === 'theme_preference') && ['system', 'light', 'dark'].includes(value)) {
       store.save({ theme: value, theme_preference: value })
@@ -280,19 +281,19 @@ function bridges() {
     visit(route)
     return true
   })
-  handle('probe', true, async (input, connect) => {
+  handle('probe', true, async (input, bind) => {
     const target = workspace(input)
-    if (!target || typeof connect !== 'boolean' || state().recovery) return t('invalid')
+    if (!target || typeof bind !== 'boolean' || state().recovery) return t('invalid')
     const revision = ++generation
     const result = await discover(target, fetch, { 'Accept-Language': acceptLanguage(language) })
     if (generation !== revision || !local()) return ''
     if (!result.online) return t('failed')
-    if (connect === true) {
+    if (bind) {
       const route = state().configured && target !== origin() ? '/' : pending || '/'
       connect(target, route)
       return ''
     }
-    return t('health', { count: result.supported.length, time: dateTime(language, Date.now()) })
+    return t('health', { time: dateTime(language, Date.now()) })
   })
 }
 

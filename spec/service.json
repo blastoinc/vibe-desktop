@@ -20,9 +20,9 @@
   "theme": {
     "preference": ["system", "light", "dark"],
     "default": "system",
-    "light": "Concept 06 Iridescent Horizon",
-    "dark": "Concept 03 Dusk Atelier",
-    "tokens": "blastoinc/branding tokens 2.0.0",
+    "light": "Warm Light",
+    "dark": "Focused Dark",
+    "tokens": "src/renderer/tokens.css",
     "cache": "settings.json theme_preference, with theme kept as an additive alias",
     "bridge": "{ source, preference, dark }",
     "profile": "GET and PUT /api/profile/theme on the workspace origin when a session is available",

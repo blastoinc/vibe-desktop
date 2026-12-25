@@ -3,84 +3,66 @@
 :root {
   --left: 16px;
   background: transparent;
-  color: var(--blasto-ink);
-  font: 14px/20px var(--blasto-font-body);
+  color: var(--ink);
+  font: 14px/20px var(--sans);
+  -webkit-font-smoothing: antialiased;
 }
 @media (max-width: 767px) { :root { --left: 12px } }
 * { box-sizing: border-box }
-body { margin: 0; overflow: hidden; color: var(--blasto-ink) }
-header, .pill, .row, footer, .search { display: flex; align-items: center }
+body { margin: 0; overflow: hidden }
+header, .pill, .row, .search { display: flex; align-items: center }
 header {
-  height: 48px; padding: 0 16px 0 var(--left); gap: 16px;
-  background: var(--blasto-surface);
-  border-bottom: 1px solid var(--blasto-line);
+  height: 48px; padding: 0 16px 0 var(--left); gap: 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
 }
-img { display: block; width: 20px; height: 20px; flex: none; border-radius: 21.875% }
-:root[data-theme="dark"] img { box-shadow: 0 0 0 1px color-mix(in srgb, var(--blasto-muted) 70%, transparent) }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) img { box-shadow: 0 0 0 1px color-mix(in srgb, var(--blasto-muted) 70%, transparent) }
-}
-svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; color: var(--blasto-muted) }
-button, input { font: inherit; border: none; color: inherit; background: transparent }
+/* The hairline keeps the dark icon tiles visible on the dark canvas. */
+img { display: block; width: 20px; height: 20px; flex: none; border-radius: 21.875%; box-shadow: 0 0 0 1px var(--line2) }
+svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; color: var(--mute) }
+button, input { border: 0; background: transparent; color: inherit; font: inherit }
 button, .row { cursor: pointer }
 .pill {
-  height: 32px; max-width: 240px; padding: 0 10px 0 6px; gap: 8px;
-  border-radius: var(--blasto-radius-pill);
-  border: 1px solid transparent; font-weight: 600; -webkit-app-region: no-drag;
+  height: 32px; max-width: 240px; margin-left: -6px; padding: 0 8px 0 6px; gap: 8px;
+  border-radius: 10px; font-weight: 600; -webkit-app-region: no-drag;
 }
-.pill span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-button:hover, .row:hover { background: var(--blasto-surface-hover) }
-button:active { background: var(--blasto-surface-alt) }
-button:focus-visible, [role=dialog]:focus-within { outline: 2px solid var(--blasto-accent); outline-offset: 2px }
-button[aria-expanded=true], .popover [aria-current], .row[aria-selected=true] { background: var(--blasto-accent-soft) }
-[aria-expanded=true] svg { transform: rotate(180deg); color: var(--blasto-accent) }
+.pill span, .row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+button.pill:hover, button.pill[aria-expanded=true] { background: var(--hover) }
+[aria-expanded=true] svg { transform: rotate(180deg) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 section {
-  background: var(--blasto-surface);
-  border: 1px solid var(--blasto-card-line);
-  box-shadow: var(--blasto-shadow-overlay);
   overflow: auto; max-height: calc(100vh - 72px);
+  border: 1px solid var(--line2);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-overlay);
 }
 .popover {
   position: absolute; top: 46px; left: var(--left);
   width: 240px; min-width: 220px; max-width: 280px;
-  border-radius: var(--blasto-radius-card); padding: 6px;
+  padding: 6px; border-radius: 14px;
 }
-h2, footer, [role=status], input::placeholder { color: var(--blasto-muted); opacity: 1 }
-h2 { margin: 0; padding: 6px 10px 4px; text-transform: uppercase; font-size: 11px; font-weight: 600; letter-spacing: .06em }
-.row { width: 100%; height: 40px; padding: 0 10px; gap: 10px; border-radius: var(--blasto-radius-input); font-weight: 500 }
-.row + .row { margin-top: 2px }
-.row[aria-current] { font-weight: 600 }
-.row:focus-visible, .row[aria-selected=true] { outline: 2px solid var(--blasto-accent); outline-offset: -2px }
-b { margin-left: auto; color: var(--blasto-accent); font-size: 16px }
-footer { border-top: 1px solid var(--blasto-line); margin-top: 6px; padding: 8px 10px 2px; font-size: 12px; justify-content: space-between }
-kbd {
-  color: var(--blasto-muted);
-  font: 11px var(--blasto-font-mono);
-  border: 1px solid var(--blasto-line-strong);
-  border-radius: 4px; padding: 1px 5px;
-}
-.scrim { position: fixed; inset: 0; background: var(--blasto-scrim) }
-[role=dialog] { margin: max(48px, 12vh) auto 0; width: 480px; max-width: calc(100vw - 32px); border-radius: var(--blasto-radius-dialog) }
-.search { height: 48px; padding: 0 16px; gap: 10px; border-bottom: 1px solid var(--blasto-line) }
-input { flex: 1; outline: none; font-size: 15px }
+.row { width: 100%; height: 40px; padding: 0 10px; gap: 10px; border-radius: 9px; color: var(--soft); text-align: left }
+.row[aria-current] { color: var(--ink); font-weight: 500 }
+.row:hover, .row:focus, .row[aria-selected=true] { background: var(--hover); color: var(--ink) }
+.row:focus-visible { outline-offset: -2px }
+/* Transparent normally. Forced colors make it visible when backgrounds are removed. */
+.row[aria-selected=true] { outline: 2px solid transparent; outline-offset: -2px }
+b { margin-left: auto; color: var(--accent); font-weight: 600 }
+.scrim { position: fixed; inset: 0; background: var(--scrim) }
+[role=dialog] { width: 480px; max-width: calc(100vw - 32px); margin: max(48px, 12vh) auto 0; border-radius: 16px }
+.search { height: 52px; padding: 0 16px; gap: 10px; border-bottom: 1px solid var(--line) }
+input { flex: 1; min-width: 0; padding: 0; outline: 0; font-size: 16px }
+input::placeholder { color: var(--mute); opacity: 1 }
 [role=listbox] { padding: 6px }
-[role=option] { height: 44px; padding: 0 12px; gap: 12px }
-section [role=status].count { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%) }
+[role=listbox]:empty { display: none }
+[role=option] { height: 44px }
+[role=status] { color: var(--soft); font-size: 13px }
 section [role=status] { padding: 16px; text-align: center }
-header [role=status]:not(:empty) {
-  padding: 4px 10px;
-  border-radius: var(--blasto-radius-pill);
-  background: var(--blasto-warning-bg);
-  color: var(--blasto-warning-text);
-  font-size: 12px; font-weight: 600;
-}
+section [role=status].count { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%) }
 @media (prefers-reduced-motion: no-preference) {
   .pill { transition: background-color 120ms ease-out }
   svg { transition: transform 120ms }
   .popover { animation: drop 120ms cubic-bezier(.2, 0, 0, 1) }
   .scrim { animation: fade 120ms }
-  [role=dialog] { animation: zoom 140ms }
 }
 @keyframes drop { from { opacity: 0; transform: translateY(-4px) } }
 @keyframes fade { from { opacity: 0 } }
-@keyframes zoom { from { opacity: 0; transform: scale(.98) } }
