@@ -7,8 +7,11 @@ foreach ($file in $Path) {
     }
     $name = $signature.SignerCertificate.GetNameInfo(
         [System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false)
-    if ([string]::IsNullOrWhiteSpace($env:AZURE_SIGNER_NAME) -or $name -cne $env:AZURE_SIGNER_NAME) {
-        throw "The publisher of $file differs from AZURE_SIGNER_NAME."
+    if ([string]::IsNullOrWhiteSpace($name)) {
+        throw "The publisher of $file is missing."
+    }
+    if (![string]::IsNullOrWhiteSpace($env:WINDOWS_PUBLISHER_NAME) -and $name -cne $env:WINDOWS_PUBLISHER_NAME) {
+        throw "The publisher of $file differs from WINDOWS_PUBLISHER_NAME."
     }
     Write-Output "Verified $file"
 }

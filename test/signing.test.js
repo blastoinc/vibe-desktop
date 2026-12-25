@@ -5,8 +5,8 @@ const os = require('node:os')
 const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { parse } = require('yaml')
-const { CREDENTIALS, requireCredentials, signedConfig } = require('../scripts/signing')
-const { PUBLIC_KEY, afterAllArtifactBuild, signPackages } = require('../scripts/sign-linux')
+const { CREDENTIALS, requireCredentials, signedConfig, applySigningEnv } = require('../scripts/signing')
+const { PUBLIC_KEY, SUMS, afterAllArtifactBuild, signPackages } = require('../scripts/sign-linux')
 const { scripts } = require('../package.json')
 const read = file => fs.readFileSync(file, 'utf8')
 const complete = platform => Object.fromEntries(Object.keys(CREDENTIALS[platform]).map(name => [name, 'set']))
@@ -25,20 +25,37 @@ test('signing fails when any credential is missing or blank', () => {
 })
 
 test('signed builds require a signature on every platform', () => {
-  assert.equal(signedConfig('darwin', complete('darwin')).mac.forceCodeSigning, true)
+  const mac = signedConfig('darwin', complete('darwin')).mac
+  assert.equal(mac.forceCodeSigning, true)
+  assert.equal(mac.notarize, true)
+  assert.equal(mac.hardenedRuntime, true)
   assert.equal(signedConfig('linux', complete('linux')).afterAllArtifactBuild, './scripts/sign-linux.js')
-  const env = { ...complete('win32'), AZURE_SIGNER_NAME: 'Example Publisher' }
-  const { win } = signedConfig('win32', env)
+  const { win } = signedConfig('win32', complete('win32'))
   assert.equal(win.forceCodeSigning, true)
   assert.equal(win.signtoolOptions.sign, './scripts/sign-windows.js')
-  assert.equal(win.signtoolOptions.publisherName, 'Example Publisher')
-  const app = signedConfig('win32', { ...env, WINDOWS_SIGNING_STAGE: 'app' }).win
+  const app = signedConfig('win32', { ...complete('win32'), WINDOWS_SIGNING_STAGE: 'app' }).win
   assert.equal(app.forceCodeSigning, false)
   assert.equal(app.signtoolOptions.sign, undefined)
-  assert.equal(app.signtoolOptions.publisherName, 'Example Publisher')
+  const published = signedConfig('win32', { ...complete('win32'), WINDOWS_PUBLISHER_NAME: 'Example Publisher' }).win
+  assert.equal(published.signtoolOptions.publisherName, 'Example Publisher')
   for (const platform of Object.keys(CREDENTIALS)) {
     assert.equal(signedConfig(platform, complete(platform)).extends, './electron-builder.yml')
   }
+})
+
+test('macOS signing maps the uniform secrets onto electron-builder and notarytool', t => {
+  const env = {
+    ...complete('darwin'),
+    APPLE_API_KEY_P8: '-----BEGIN PRIVATE KEY-----\ntest\n-----END PRIVATE KEY-----',
+    APPLE_API_KEY_ID: 'KEY123'
+  }
+  applySigningEnv('darwin', env)
+  t.after(() => fs.rmSync(env.APPLE_API_KEY, { force: true }))
+  assert.equal(env.CSC_LINK, 'set')
+  assert.equal(env.CSC_KEY_PASSWORD, 'set')
+  assert.equal(env.APPLE_API_ISSUER, 'set')
+  assert.equal(path.basename(env.APPLE_API_KEY), 'AuthKey_KEY123.p8')
+  assert.match(read(env.APPLE_API_KEY), /BEGIN PRIVATE KEY/)
 })
 
 test('packages are unsigned by default and no build script publishes', () => {
@@ -55,7 +72,8 @@ test('packages are unsigned by default and no build script publishes', () => {
     if (/secrets\.|azure\//.test(JSON.stringify(step))) assert.match(step.if, /^env\.SIGN == 'true'/, step.name)
   }
   assert.equal(workflow.jobs.draft.if, "needs.plan.outputs.draft == 'true'")
-  assert.doesNotMatch(source, /WIN_CERTIFICATE|WIN_PASSWORD/)
+  assert.match(source, /Tagged releases are never unsigned/)
+  assert.doesNotMatch(source, /WIN_CERTIFICATE|WIN_PASSWORD|MAC_CERTIFICATE|MAC_PASSWORD|APPLE_APP_SPECIFIC_PASSWORD|AZURE_SIGNER_NAME|vars\.(AZURE_|LINUX_GPG_)/)
 })
 
 test('the workflow and setup guide cover every signing setting', () => {
@@ -91,13 +109,21 @@ test('Linux packages get detached signatures from the expected key', { skip: pro
   const files = ['app.AppImage', 'app.deb'].map(name => path.join(dir, name))
   for (const file of files) fs.writeFileSync(file, file)
 
-  assert.deepEqual(signPackages(files, dir, env), [...files.map(file => file + '.asc'), path.join(dir, PUBLIC_KEY)])
+  assert.deepEqual(signPackages(files, dir, env), [
+    ...files.map(file => file + '.asc'),
+    path.join(dir, SUMS),
+    path.join(dir, SUMS + '.asc'),
+    path.join(dir, PUBLIC_KEY)
+  ])
   assert.match(read(path.join(dir, PUBLIC_KEY)), /BEGIN PGP PUBLIC KEY BLOCK/)
-  for (const file of files) gpg('--verify', file + '.asc', file)
+  assert.match(read(path.join(dir, SUMS)), /app\.AppImage/)
+  assert.match(read(path.join(dir, SUMS)), /app\.deb/)
+  for (const file of [...files, path.join(dir, SUMS)]) gpg('--verify', file + '.asc', file)
   fs.appendFileSync(files[0], 'changed')
   assert.throws(() => gpg('--verify', files[0] + '.asc', files[0]))
 
   assert.throws(() => signPackages(files, dir, { ...env, LINUX_GPG_FINGERPRINT: 'A'.repeat(40) }))
   assert.throws(() => signPackages(files, dir, { ...env, LINUX_GPG_PASSPHRASE: 'wrong' }))
+  assert.throws(() => signPackages(files, dir, { ...env, LINUX_GPG_FINGERPRINT: 'short' }), /40-character/)
   assert.throws(() => afterAllArtifactBuild({ outDir: dir, artifactPaths: [path.join(dir, 'latest-linux.yml')] }), /No Linux packages/)
 })

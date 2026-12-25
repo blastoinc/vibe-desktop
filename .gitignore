@@ -6,5 +6,6 @@ dist-app/
 .env
 *.p12
 *.pfx
+*.p8
 
 docs/blastospec-drift.md

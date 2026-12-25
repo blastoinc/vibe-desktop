@@ -1,3 +1,6 @@
-const { signedConfig } = require('./scripts/signing')
+const { signedConfig, applySigningEnv } = require('./scripts/signing')
 
-module.exports = () => signedConfig()
+module.exports = () => {
+  applySigningEnv()
+  return signedConfig()
+}
