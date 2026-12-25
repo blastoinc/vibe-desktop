@@ -10,7 +10,8 @@ const { PUBLIC_KEY, SUMS, afterAllArtifactBuild, signPackages } = require('../sc
 const { embedWindowsPublisher } = require('../scripts/embed-windows-publisher')
 const { scripts } = require('../package.json')
 const read = file => fs.readFileSync(file, 'utf8')
-const complete = platform => Object.fromEntries(Object.keys(CREDENTIALS[platform]).map(name => [name, 'set']))
+const complete = platform => Object.fromEntries(Object.keys(CREDENTIALS[platform]).map(name =>
+  [name, name === 'APPLE_TEAM_ID' ? 'ABCDE12345' : 'set']))
 
 test('signing fails when any credential is missing or blank', () => {
   for (const [platform, settings] of Object.entries(CREDENTIALS)) {
@@ -23,6 +24,8 @@ test('signing fails when any credential is missing or blank', () => {
     }
   }
   assert.throws(() => requireCredentials('freebsd', {}), /not supported/)
+  assert.throws(() => signedConfig('darwin', { ...complete('darwin'), APPLE_TEAM_ID: 'short' }),
+    /variable APPLE_TEAM_ID/)
 })
 
 test('signed builds require a signature on every platform', () => {
@@ -39,6 +42,8 @@ test('signed builds require a signature on every platform', () => {
   assert.equal(app.signtoolOptions.sign, undefined)
   const published = signedConfig('win32', { ...complete('win32'), WINDOWS_PUBLISHER_NAME: 'Example Publisher' }).win
   assert.equal(published.signtoolOptions.publisherName, 'Example Publisher')
+  const pinned = signedConfig('win32', { ...complete('win32'), AZURE_SIGNER_NAME: 'Blasto Inc' }).win
+  assert.equal(pinned.signtoolOptions.publisherName, 'Blasto Inc')
   for (const platform of Object.keys(CREDENTIALS)) {
     assert.equal(signedConfig(platform, complete(platform)).extends, './electron-builder.yml')
   }
@@ -55,6 +60,7 @@ test('macOS signing maps the uniform secrets onto electron-builder and notarytoo
   assert.equal(env.CSC_LINK, 'set')
   assert.equal(env.CSC_KEY_PASSWORD, 'set')
   assert.equal(env.APPLE_API_ISSUER, 'set')
+  assert.equal(env.APPLE_TEAM_ID, 'ABCDE12345')
   assert.equal(path.basename(env.APPLE_API_KEY), 'AuthKey_KEY123.p8')
   assert.match(read(env.APPLE_API_KEY), /BEGIN PRIVATE KEY/)
 })
@@ -65,18 +71,24 @@ test('packages are unsigned by default and no build script publishes', () => {
   assert.doesNotMatch(read('electron-builder.yml'), /forceCodeSigning|signtoolOptions|azureSignOptions/)
   const source = read('.github/workflows/release.yml')
   const workflow = parse(source)
-  assert.equal(workflow.on.workflow_dispatch.inputs.sign.type, 'boolean')
-  assert.equal(workflow.on.workflow_dispatch.inputs.sign.default, false)
+  assert.ok('workflow_dispatch' in workflow.on)
+  assert.equal(workflow.on.workflow_dispatch?.inputs, undefined)
   const { steps } = workflow.jobs.package
   assert.equal(steps.find(step => step.run === 'npm run build').if, "env.SIGN != 'true'")
   for (const step of steps) {
-    if (/secrets\.|azure\//.test(JSON.stringify(step))) assert.match(step.if, /^env\.SIGN == 'true'/, step.name)
+    if (/secrets\.|vars\.|azure\//.test(JSON.stringify(step))) assert.match(step.if, /^env\.SIGN == 'true'/, step.name)
   }
   assert.equal(workflow.jobs.draft.if, "needs.plan.outputs.draft == 'true'")
   assert.match(source, /Tagged releases are never unsigned/)
+  assert.match(source, /Release tags and manual release builds are never unsigned/)
   assert.match(source, /node scripts\/embed-windows-publisher\.js dist\/win-unpacked/)
+  assert.match(source, /node scripts\/notarize-macos\.js dist/)
   assert.ok(source.indexOf('embed-windows-publisher.js') < source.indexOf('--prepackaged dist/win-unpacked'))
-  assert.doesNotMatch(source, /WIN_CERTIFICATE|WIN_PASSWORD|MAC_CERTIFICATE|MAC_PASSWORD|APPLE_APP_SPECIFIC_PASSWORD|AZURE_SIGNER_NAME|vars\.(AZURE_|LINUX_GPG_)/)
+  assert.doesNotMatch(source, /WIN_CERTIFICATE|WIN_PASSWORD|MAC_CERTIFICATE|MAC_PASSWORD|APPLE_APP_SPECIFIC_PASSWORD|environment:|secrets\.AZURE_(CLIENT_ID|TENANT_ID|SUBSCRIPTION_ID|SIGNING_)|secrets\.APPLE_API_KEY_ID|secrets\.APPLE_API_ISSUER_ID|vars\.LINUX_GPG_/)
+  assert.match(source, /vars\.AZURE_CLIENT_ID/)
+  assert.match(source, /vars\.APPLE_TEAM_ID/)
+  assert.match(source, /secrets\.AZURE_SIGNER_NAME/)
+  assert.match(source, /timestamp-rfc3161: http:\/\/timestamp\.acs\.microsoft\.com/)
 })
 
 test('the signed Windows app keeps the verified publisher in app-update.yml', t => {
@@ -94,7 +106,9 @@ test('the signed Windows app keeps the verified publisher in app-update.yml', t 
 
 test('the workflow and setup guide cover every signing setting', () => {
   const workflow = read('.github/workflows/release.yml')
-  const guide = read('docs/SIGNING.md')
+  const guide = read('docs/CODE_SIGNING.md')
+  assert.match(guide, /`AZURE_SIGNER_NAME`/)
+  assert.match(read('docs/SIGNING.md'), /CODE_SIGNING\.md/)
   for (const settings of Object.values(CREDENTIALS)) {
     for (const [name, setting] of Object.entries(settings)) {
       const [kind, key] = setting.split(' ')
