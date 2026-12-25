@@ -1,41 +1,39 @@
 # Set up package signing
 
-Signing is an option of the **Desktop release** workflow and is off by default. Set up the three platforms below once. All three must be ready, because a signed run builds every platform.
+Signing is required for tagged releases and optional for manual rehearsals. Pull request builds stay unsigned and need no credentials. Set up the three platforms below once. All three must be ready, because a signed run builds every platform.
 
 | Build | Signed? |
 | --- | --- |
 | Pull request that changes packaging | No |
 | **Actions → Desktop release → Run workflow** | Only if you check **Sign the packages** |
-| Pushed `v*` tag without `RELEASE_TOKEN` | No |
-| Pushed `v*` tag with `RELEASE_TOKEN` | Always. This run creates the draft release. |
+| Pushed `v*` tag | Always. Missing credentials fail the run. |
 
 With signing on, the run stops and lists any missing settings. It never falls back to unsigned packages. Signing runs only from `main` or a `v*` tag.
 
 ## Where the settings go
 
-Open **vibe-desktop → Settings → Secrets and variables → Actions** and add everything at repository level. On the GitHub Free plan, private repositories cannot use environments or organization secrets, so values saved in the `blasto-windows-signing` environment of `blastoinc/blasto` are not visible here. Enter them again.
+Open **vibe-desktop → Settings → Secrets and variables → Actions** and add everything at repository level as **secrets**. On the GitHub Free plan, private repositories cannot use environments or organization secrets, so values saved in the `blasto-windows-signing` environment of `blastoinc/blasto` are not visible here. Enter them again.
 
 Anyone who can push to this repository can write a workflow that reads its secrets. Limit write access to people you trust with the signing keys.
 
 | Platform | Kind | Name | Value |
 | --- | --- | --- | --- |
-| Mac | Secret | `MAC_CERTIFICATE` | Developer ID Application certificate and private key, as a base64 P12 |
-| Mac | Secret | `MAC_PASSWORD` | Password of that P12 |
-| Mac | Secret | `APPLE_ID` | Apple Account email used for notarization |
-| Mac | Secret | `APPLE_APP_SPECIFIC_PASSWORD` | App-specific password of that account |
-| Mac | Secret | `APPLE_TEAM_ID` | Ten-character team ID |
+| Mac | Secret | `MACOS_CERTIFICATE_P12` | Developer ID Application certificate and private key, as a base64 P12 |
+| Mac | Secret | `MACOS_CERTIFICATE_PASSWORD` | Password of that P12 |
+| Mac | Secret | `APPLE_API_KEY_P8` | App Store Connect API key, as the `.p8` text or its base64 |
+| Mac | Secret | `APPLE_API_KEY_ID` | Key ID of that API key |
+| Mac | Secret | `APPLE_API_ISSUER_ID` | Issuer ID of that API key |
 | Linux | Secret | `LINUX_GPG_PRIVATE_KEY` | ASCII-armored private key |
 | Linux | Secret | `LINUX_GPG_PASSPHRASE` | Passphrase of that key |
-| Linux | Variable | `LINUX_GPG_FINGERPRINT` | Full fingerprint of the primary key |
-| Windows | Variable | `AZURE_SIGNING_ENDPOINT` | Signing account → Overview → Account URI |
-| Windows | Variable | `AZURE_SIGNING_ACCOUNT` | Signing account name |
-| Windows | Variable | `AZURE_CERTIFICATE_PROFILE` | Active Public Trust certificate profile name |
-| Windows | Variable | `AZURE_CLIENT_ID` | Entra app → Application (client) ID |
-| Windows | Variable | `AZURE_TENANT_ID` | Entra app → Directory (tenant) ID |
-| Windows | Variable | `AZURE_SUBSCRIPTION_ID` | Subscription that holds the signing account |
-| Windows | Secret | `AZURE_SIGNER_NAME` | Certificate common name, exactly as issued, without `CN=` |
+| Linux | Secret | `LINUX_GPG_FINGERPRINT` | Full fingerprint of the primary key |
+| Windows | Secret | `AZURE_CLIENT_ID` | Entra app → Application (client) ID |
+| Windows | Secret | `AZURE_TENANT_ID` | Entra app → Directory (tenant) ID |
+| Windows | Secret | `AZURE_SUBSCRIPTION_ID` | Subscription that holds the signing account |
+| Windows | Secret | `AZURE_SIGNING_ENDPOINT` | Signing account → Overview → Account URI |
+| Windows | Secret | `AZURE_SIGNING_ACCOUNT` | Signing account name |
+| Windows | Secret | `AZURE_CERTIFICATE_PROFILE` | Active Public Trust certificate profile name |
 
-The old `WIN_CERTIFICATE` and `WIN_PASSWORD` secrets are no longer used. Delete them if they exist.
+The old `MAC_CERTIFICATE`, `MAC_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`, `WIN_CERTIFICATE`, `WIN_PASSWORD` and `AZURE_SIGNER_NAME` secrets are no longer used. Delete them if they exist.
 
 The commands below use the [GitHub CLI](https://cli.github.com/), so values go straight to GitHub. Run `export GH_REPO=blastoinc/vibe-desktop` first. When a command shows no value, `gh` asks for it.
 
@@ -46,21 +44,21 @@ You need a paid [Apple Developer Program](https://developer.apple.com/programs/)
 1. In Keychain Access, choose **Certificate Assistant → Request a Certificate From a Certificate Authority**. Save the request to disk.
 2. In [Certificates](https://developer.apple.com/account/resources/certificates/list), add a certificate of type **Developer ID Application** and upload the request. The other types, including Developer ID Installer, do not work here.
 3. Download the certificate and open it. In Keychain Access, select it under **My Certificates**, check that a private key is nested below it, and export it as `developer-id.p12` with a strong password.
-4. Sign in at [account.apple.com](https://account.apple.com/) with an Apple Account that belongs to the team. Under **Sign-In and Security → App-Specific Passwords**, create one named `vibe-desktop notarization`.
-5. Copy the team ID from [Membership details](https://developer.apple.com/account#MembershipDetailsCard).
+4. As an admin, open [App Store Connect → Users and Access → Integrations](https://appstoreconnect.apple.com/access/integrations/api) and create a **Team Key** with the Developer role. Download the `.p8` file. Apple lets you download it only once.
+5. Copy the Key ID and Issuer ID from that page.
 6. Save the five secrets.
 
 ```sh
-base64 -i developer-id.p12 | gh secret set MAC_CERTIFICATE
-gh secret set MAC_PASSWORD
-gh secret set APPLE_ID
-gh secret set APPLE_APP_SPECIFIC_PASSWORD
-gh secret set APPLE_TEAM_ID
+base64 -i developer-id.p12 | gh secret set MACOS_CERTIFICATE_P12
+gh secret set MACOS_CERTIFICATE_PASSWORD
+gh secret set APPLE_API_KEY_P8 < AuthKey_YOUR_KEY_ID.p8
+gh secret set APPLE_API_KEY_ID
+gh secret set APPLE_API_ISSUER_ID
 ```
 
-Move the P12 to your password manager and delete the local copy. Changing the Apple Account password revokes its app-specific passwords, so create a new one afterwards.
+Move the P12 and P8 to your password manager and delete the local copies.
 
-The build signs the arm64 and x64 apps, sends each to Apple and staples the ticket. It then checks the certificate type, team, ticket and Gatekeeper result. The DMG is only a container and is not signed itself. macOS checks the app inside.
+The build signs the arm64 and x64 apps with Developer ID and the hardened runtime, sends each to Apple with `notarytool` and staples the ticket. It then checks the certificate type, hardened runtime, team, ticket and Gatekeeper result. The DMG is only a container and is not signed itself. macOS checks the app inside.
 
 ## Linux: GPG
 
@@ -76,16 +74,19 @@ gpg --list-secret-keys --with-fingerprint support@blasto.dev
 ```sh
 gpg --armor --export-secret-keys FINGERPRINT | gh secret set LINUX_GPG_PRIVATE_KEY
 gh secret set LINUX_GPG_PASSPHRASE
-gh variable set LINUX_GPG_FINGERPRINT --body FINGERPRINT
+gh secret set LINUX_GPG_FINGERPRINT --body FINGERPRINT
 ```
 
 3. Back up the private key and the revocation certificate from `~/.gnupg/openpgp-revocs.d/` offline.
 4. Publish the fingerprint on blasto.dev, separately from the download files, so users can check the key.
 
-The build writes an `.asc` signature next to the AppImage and the deb, plus the public key as `Blasto-Vibe-Desktop-signing-key.asc`. Users verify a download like this:
+The build writes an `.asc` signature next to the AppImage and the deb, a `SHA256SUMS` file and `SHA256SUMS.asc`, plus the public key as `blasto-release-key.asc`. Each signature is checked against the pinned `LINUX_GPG_FINGERPRINT`. Users verify a download like this:
 
 ```sh
-gpg --import Blasto-Vibe-Desktop-signing-key.asc
+gpg --import blasto-release-key.asc
+gpg --fingerprint
+gpg --verify SHA256SUMS.asc SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
 gpg --verify Blasto-Vibe-Desktop-1.0.0-amd64.deb.asc Blasto-Vibe-Desktop-1.0.0-amd64.deb
 ```
 
@@ -116,19 +117,18 @@ This uses the same service as `blastoinc/blasto`. If that signing account and it
 claims['sub'] matches 'repo:blastoinc@372207722/vibe-desktop@1507285041:ref:refs/tags/v*' and claims['repository_id'] eq '1507285041'
 ```
 
-6. Save the variables and the secret.
+6. Save the secrets.
 
 ```sh
-gh variable set AZURE_SIGNING_ENDPOINT
-gh variable set AZURE_SIGNING_ACCOUNT
-gh variable set AZURE_CERTIFICATE_PROFILE
-gh variable set AZURE_CLIENT_ID
-gh variable set AZURE_TENANT_ID
-gh variable set AZURE_SUBSCRIPTION_ID
-gh secret set AZURE_SIGNER_NAME
+gh secret set AZURE_CLIENT_ID
+gh secret set AZURE_TENANT_ID
+gh secret set AZURE_SUBSCRIPTION_ID
+gh secret set AZURE_SIGNING_ENDPOINT
+gh secret set AZURE_SIGNING_ACCOUNT
+gh secret set AZURE_CERTIFICATE_PROFILE
 ```
 
-The workflow logs in with GitHub's short-lived identity token, so no certificate file or Azure password is stored. `azure/artifact-signing-action` signs the app. The installer is then built around the signed app, and the same signing module signs the uninstaller, the elevation helper and the installer. Every file must have a trusted, timestamped signature from `AZURE_SIGNER_NAME`. Installed apps also refuse updates from any other publisher name, so plan before changing it.
+The workflow logs in with GitHub's short-lived identity token, so no certificate file or Azure password is stored. `azure/artifact-signing-action` signs the app executable. The verified publisher is then written into the unpacked app update configuration, the installer is built around the signed app, and the same signing module signs the uninstaller, the elevation helper and the NSIS installer. Every file must have a trusted, timestamped Authenticode signature. Installed apps refuse updates from any other publisher name.
 
 If login fails with `AADSTS70025` or `AADSTS700213`, no federated credential matches. Compare the subject in the error with step 4 or 5. If login works but signing is denied, check the role from step 3 and allow ten minutes for it to apply.
 

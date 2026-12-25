@@ -40,6 +40,6 @@ GitHub Actions installs dependencies, syntax-checks JavaScript and runs the Node
 
 `npm start` runs from `src/`. Package builds first run `scripts/bundle-app.js`, which bundles and minifies the app into `dist-app/`. `scripts/verify-compiled.js` fails the build if a package contains anything else.
 
-Packages are unsigned by default. To turn on signing, see the [signing setup guide](docs/SIGNING.md).
+Pull request packages are unsigned. Tagged releases always sign and fail if credentials are missing. See the [signing setup guide](docs/SIGNING.md).
 
 See [web parity](docs/WEB_PARITY.md), [service contract](spec/service.json), [localization contract](spec/i18n.json) and [release guide](docs/DESKTOP_RELEASE.md).

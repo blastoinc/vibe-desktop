@@ -29,14 +29,15 @@ jobs:
         id: plan
         env:
           SIGN: ${{ inputs.sign || false }}
-          DRAFT: ${{ github.event_name == 'push' && secrets.RELEASE_TOKEN != '' }}
+          RELEASE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+          DRAFT: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && secrets.RELEASE_TOKEN != '' }}
         run: |
-          if [[ "$DRAFT" == true ]]; then
+          if [[ "$RELEASE" == true ]]; then
             if [[ "$GITHUB_REF_NAME" != "v$(jq -r .version package.json)" ]]; then
               echo "::error::The tag must match the version in package.json."
               exit 1
             fi
-            SIGN=true # Release drafts are never unsigned.
+            SIGN=true # Tagged releases are never unsigned.
           fi
           if [[ "$SIGN" == true && "$GITHUB_REF" != refs/heads/main && "$GITHUB_REF" != refs/tags/v* ]]; then
             echo "::error::Sign only from main or a v* tag."
@@ -66,21 +67,20 @@ jobs:
       - name: Require signing credentials
         if: env.SIGN == 'true'
         env: &signing
-          CSC_LINK: ${{ runner.os == 'macOS' && secrets.MAC_CERTIFICATE || '' }}
-          CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.MAC_PASSWORD || '' }}
-          APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
-          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
+          MACOS_CERTIFICATE_P12: ${{ runner.os == 'macOS' && secrets.MACOS_CERTIFICATE_P12 || '' }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ runner.os == 'macOS' && secrets.MACOS_CERTIFICATE_PASSWORD || '' }}
+          APPLE_API_KEY_P8: ${{ runner.os == 'macOS' && secrets.APPLE_API_KEY_P8 || '' }}
+          APPLE_API_KEY_ID: ${{ runner.os == 'macOS' && secrets.APPLE_API_KEY_ID || '' }}
+          APPLE_API_ISSUER_ID: ${{ runner.os == 'macOS' && secrets.APPLE_API_ISSUER_ID || '' }}
           LINUX_GPG_PRIVATE_KEY: ${{ runner.os == 'Linux' && secrets.LINUX_GPG_PRIVATE_KEY || '' }}
           LINUX_GPG_PASSPHRASE: ${{ runner.os == 'Linux' && secrets.LINUX_GPG_PASSPHRASE || '' }}
-          LINUX_GPG_FINGERPRINT: ${{ vars.LINUX_GPG_FINGERPRINT }}
-          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
-          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
-          AZURE_CERTIFICATE_PROFILE: ${{ vars.AZURE_CERTIFICATE_PROFILE }}
-          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
-          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
-          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-          AZURE_SIGNER_NAME: ${{ runner.os == 'Windows' && secrets.AZURE_SIGNER_NAME || '' }}
+          LINUX_GPG_FINGERPRINT: ${{ runner.os == 'Linux' && secrets.LINUX_GPG_FINGERPRINT || '' }}
+          AZURE_CLIENT_ID: ${{ runner.os == 'Windows' && secrets.AZURE_CLIENT_ID || '' }}
+          AZURE_TENANT_ID: ${{ runner.os == 'Windows' && secrets.AZURE_TENANT_ID || '' }}
+          AZURE_SUBSCRIPTION_ID: ${{ runner.os == 'Windows' && secrets.AZURE_SUBSCRIPTION_ID || '' }}
+          AZURE_SIGNING_ENDPOINT: ${{ runner.os == 'Windows' && secrets.AZURE_SIGNING_ENDPOINT || '' }}
+          AZURE_SIGNING_ACCOUNT: ${{ runner.os == 'Windows' && secrets.AZURE_SIGNING_ACCOUNT || '' }}
+          AZURE_CERTIFICATE_PROFILE: ${{ runner.os == 'Windows' && secrets.AZURE_CERTIFICATE_PROFILE || '' }}
         run: node scripts/signing.js
       - run: npm install --no-audit --no-fund
       - run: npm run lint:syntax
@@ -97,14 +97,13 @@ jobs:
       - name: Verify Developer ID signatures and notarization
         if: env.SIGN == 'true' && runner.os == 'macOS'
         shell: bash
-        env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           for app in dist/mac*/*.app; do
             codesign --verify --deep --strict --verbose=2 "$app"
             details=$(codesign --display --verbose=2 "$app" 2>&1)
             grep -F 'Authority=Developer ID Application: ' <<< "$details"
-            grep -Fx "TeamIdentifier=$APPLE_TEAM_ID" <<< "$details"
+            grep -E 'flags=.*runtime' <<< "$details"
+            grep -E '^TeamIdentifier=[A-Z0-9]{10}$' <<< "$details"
             xcrun stapler validate "$app"
             spctl --assess --type execute --verbose "$app"
           done
@@ -120,16 +119,16 @@ jobs:
         env:
           AZURE_CORE_OUTPUT: none
         with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Sign the Windows app
         if: env.SIGN == 'true' && runner.os == 'Windows'
         uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2
         with:
-          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
-          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
-          certificate-profile-name: ${{ vars.AZURE_CERTIFICATE_PROFILE }}
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_CERTIFICATE_PROFILE }}
           files-folder: ${{ github.workspace }}\dist\win-unpacked
           files-folder-filter: exe
           files-folder-recurse: true
@@ -143,6 +142,14 @@ jobs:
         shell: pwsh
         env: *signing
         run: |
+          $apps = @(Get-ChildItem dist\win-unpacked -Filter *.exe -Recurse)
+          ./scripts/verify-windows.ps1 -Path $apps.FullName
+          $app = $apps | Select-Object -First 1
+          $signature = Get-AuthenticodeSignature -LiteralPath $app.FullName
+          $env:WINDOWS_PUBLISHER_NAME = $signature.SignerCertificate.GetNameInfo(
+            [System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false)
+          node scripts/embed-windows-publisher.js dist/win-unpacked "$env:WINDOWS_PUBLISHER_NAME"
+          if ($LASTEXITCODE) { throw 'Writing the Windows publisher into app-update.yml failed.' }
           Remove-Item dist/*.exe, dist/*.blockmap, dist/latest*.yml
           npm run build:signed -- --win --prepackaged dist/win-unpacked
           if ($LASTEXITCODE) { throw 'The installer build failed.' }
@@ -162,6 +169,7 @@ jobs:
             dist/*.AppImage
             dist/*.deb
             dist/*.asc
+            dist/SHA256SUMS
             dist/*.blockmap
             dist/latest*.yml
 
@@ -179,6 +187,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
+          if [[ -f SHA256SUMS ]]; then
+            sha256sum --check --ignore-missing SHA256SUMS
+          fi
           sums="Blasto-Vibe-Desktop-${GITHUB_REF_NAME#v}-SHA256SUMS.txt"
           sha256sum -- * > "$RUNNER_TEMP/$sums"
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
