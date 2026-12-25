@@ -33,7 +33,7 @@ function switcherView(electron, win, workspace, client, origin, labels, updateMe
       expanded = false
       layout()
     }
-    page.send('apps', { ...labels(), mac: process.platform === 'darwin', suspended: cache.suspended(),
+    page.send('apps', { ...labels(), suspended: cache.suspended(),
       apps: cache.rows().map(({ id, name, icon_key }) => ({ id, name, icon_key })) })
   }
   function refresh(throttle = false) {

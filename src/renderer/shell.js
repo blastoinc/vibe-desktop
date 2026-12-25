@@ -2,7 +2,7 @@ const api = window.blastoDesktop
 const element = id => document.getElementById(id)
 const statusLine = element('status')
 const themeGroup = element('theme')
-let messages
+let messages, shown
 
 function note(text, kind) {
   statusLine.textContent = text || ''
@@ -27,7 +27,7 @@ function list(key, entries, select) {
   container.append(heading)
   for (const entry of entries) {
     const button = document.createElement('button')
-    button.className = 'entry secondary'
+    button.className = 'entry'
     button.textContent = entry
     button.onclick = () => select(entry)
     container.append(button)
@@ -44,7 +44,7 @@ function render(data) {
   element('language').value = data.preference
   appearance(data.theme_preference || data.theme)
   element('title').textContent = messages[data.mode]
-  element('intro').textContent = data.mode === 'first' ? messages.intro + " " + messages.signIn : data.mode === 'offline' ? messages.failed : ''
+  document.body.dataset.mode = data.mode
   element('safe').hidden = data.mode !== 'safe'
   element('setup').hidden = data.mode === 'safe'
   element('launch').hidden = data.mode !== 'launcher'
@@ -54,7 +54,13 @@ function render(data) {
     element('workspace').value = url
     element('workspace').focus()
   })
-  note('')
+  // Theme changes also render, so keep the current status unless the view or language changed.
+  const view = data.mode + data.language
+  if (view !== shown) {
+    shown = view
+    if (data.mode === 'offline') note(messages.failed, 'danger')
+    else note('')
+  }
   document.body.hidden = false
 }
 

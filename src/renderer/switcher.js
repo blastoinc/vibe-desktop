@@ -2,7 +2,7 @@ const bridge = window.switcher
 const brand = document.querySelector('#brand')
 const notice = document.querySelector('header [role=status]')
 const current = { id: 'vibe', icon_key: 'vibe', name: 'Blasto Vibe' }
-let apps = [], messages, mac, trigger, panel, lastModel
+let apps = [], messages, trigger, panel, lastModel
 
 function label(element, text) {
   element.setAttribute('aria-label', text)
@@ -51,12 +51,7 @@ function show(quick) {
     input.placeholder = messages.switcher_search_placeholder
     input.oninput = filter
     panel.onclick = event => { if (event.target === event.currentTarget) dismiss(true) }
-  } else {
-    trigger.setAttribute('aria-expanded', 'true')
-    panel.querySelector('h2').textContent = messages.switcher_menu_label
-    panel.querySelector('footer span').textContent = messages.switcher_shortcut_hint
-    panel.querySelector('kbd').textContent = mac ? '⌘K' : 'Ctrl+K'
-  }
+  } else trigger.setAttribute('aria-expanded', 'true')
 
   function highlight(next) {
     if (!results.length) return
@@ -141,7 +136,6 @@ bridge.onApps(model => {
   dismiss()
   apps = model.apps
   messages = model.messages
-  mac = model.mac
   notice.textContent = model.suspended ? messages.licenseSuspended : ''
   const multiple = apps.length > 1
   trigger = document.createElement(multiple ? 'button' : 'div')

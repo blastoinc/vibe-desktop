@@ -1,171 +1,30 @@
-/* Locked Blasto Inc product UI: Concept 06 Iridescent Horizon + Concept 03 Dusk Atelier. */
-:root,
-:root[data-theme="light"] {
-  color-scheme: light;
-  --blasto-bg: #F8F7FC;
-  --blasto-bg-sunken: #F0EEF9;
-  --blasto-surface: #FFFFFF;
-  --blasto-surface-raised: #FFFFFF;
-  --blasto-surface-alt: #F6F5FC;
-  --blasto-surface-hover: #FAFAFE;
-  --blasto-ink: #161529;
-  --blasto-muted: #5B587A;
-  --blasto-line: #E3E0F2;
-  --blasto-line-strong: #CDC8E8;
-  --blasto-card-line: rgba(227, 224, 242, 0.95);
-  --blasto-accent: #7C3AED;
-  --blasto-accent-hover: #6C23EB;
-  --blasto-accent-soft: #F3ECFF;
-  --blasto-on-accent: #FFFFFF;
-  --blasto-gradient-brand: linear-gradient(135deg, #F97352 0%, #8B5CF6 55%, #38BDF8 100%);
-  --blasto-gradient-primary: linear-gradient(135deg, #D33007 0%, #7D49F5 55%, #0676A8 100%);
-  --blasto-gradient-primary-hover: linear-gradient(135deg, #C22C06 0%, #7138F4 55%, #066C99 100%);
-  --blasto-primary-fill: var(--blasto-gradient-primary);
-  --blasto-primary-fill-hover: var(--blasto-gradient-primary-hover);
-  --blasto-canvas-gradient:
-    linear-gradient(135deg, rgba(249, 115, 82, 0.08) 0%, rgba(139, 92, 246, 0.09) 48%, rgba(56, 189, 248, 0.10) 100%),
-    #F8F7FC;
-  --blasto-shadow-card: 0 8px 28px rgba(76, 58, 158, 0.06);
-  --blasto-shadow-raised: 0 4px 12px rgba(76, 58, 158, 0.08), 0 14px 36px rgba(76, 58, 158, 0.10);
-  --blasto-shadow-overlay: 0 8px 20px rgba(76, 58, 158, 0.10), 0 28px 64px rgba(76, 58, 158, 0.16);
-  --blasto-shadow-primary: 0 5px 16px rgba(124, 58, 237, 0.28);
-  --blasto-success: #0D9488;
-  --blasto-success-bg: #E6FAF8;
-  --blasto-success-text: #0B7D72;
-  --blasto-warning: #EA580C;
-  --blasto-warning-bg: #FFF1E8;
-  --blasto-warning-text: #BE480A;
-  --blasto-danger: #E11D48;
-  --blasto-danger-bg: #FFEBEF;
-  --blasto-danger-text: #D11B43;
-  --blasto-info: #38BDF8;
-  --blasto-info-bg: #EBF9FF;
-  --blasto-info-text: #0676A8;
-  --blasto-queued: #8B5CF6;
-  --blasto-queued-bg: #F3EDFF;
-  --blasto-queued-text: #7A44F5;
-  --blasto-module-accent: #38BDF8;
-  --blasto-module-accent-text: #0676A8;
-  --blasto-module-soft: #EBF9FF;
-  --blasto-module-border: #B5E7FD;
-  --blasto-scrim: rgba(22, 21, 41, 0.40);
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --blasto-bg: #141318;
-  --blasto-bg-sunken: #1B1A22;
-  --blasto-surface: #1E1D24;
-  --blasto-surface-raised: #262530;
-  --blasto-surface-alt: #262530;
-  --blasto-surface-hover: #262530;
-  --blasto-ink: #F6F5FA;
-  --blasto-muted: #A4A1B5;
-  --blasto-line: #2E2C3A;
-  --blasto-line-strong: #3F3C50;
-  --blasto-card-line: #302E3D;
-  --blasto-accent: #FF785A;
-  --blasto-accent-hover: #FF896E;
-  --blasto-accent-soft: rgba(255, 120, 90, 0.16);
-  --blasto-on-accent: #141318;
-  --blasto-gradient-brand: linear-gradient(135deg, #FF785A, #FF946E);
-  --blasto-gradient-primary: linear-gradient(135deg, #FF785A, #FF946E);
-  --blasto-gradient-primary-hover: linear-gradient(135deg, #FF896E, #FFA382);
-  --blasto-primary-fill: var(--blasto-gradient-primary);
-  --blasto-primary-fill-hover: var(--blasto-gradient-primary-hover);
-  --blasto-canvas-gradient:
-    radial-gradient(circle at 18% 12%, rgba(255, 120, 90, 0.12), transparent 34%),
-    radial-gradient(circle at 82% 20%, rgba(192, 132, 252, 0.12), transparent 36%),
-    radial-gradient(circle at 50% 90%, rgba(52, 211, 153, 0.08), transparent 40%),
-    #141318;
-  --blasto-shadow-card: 0 12px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  --blasto-shadow-raised: 0 4px 10px rgba(0, 0, 0, 0.40), 0 16px 36px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  --blasto-shadow-overlay: 0 10px 20px rgba(0, 0, 0, 0.45), 0 28px 64px rgba(0, 0, 0, 0.55);
-  --blasto-shadow-primary: 0 4px 16px rgba(255, 120, 90, 0.32);
-  --blasto-success: #34D399;
-  --blasto-success-bg: rgba(52, 211, 153, 0.15);
-  --blasto-success-text: #34D399;
-  --blasto-warning: #FBBF24;
-  --blasto-warning-bg: rgba(251, 191, 36, 0.15);
-  --blasto-warning-text: #FBBF24;
-  --blasto-danger: #FB7185;
-  --blasto-danger-bg: rgba(251, 113, 133, 0.16);
-  --blasto-danger-text: #FB7185;
-  --blasto-info: #60A5FA;
-  --blasto-info-bg: rgba(96, 165, 250, 0.16);
-  --blasto-info-text: #60A5FA;
-  --blasto-queued: #C084FC;
-  --blasto-queued-bg: rgba(192, 132, 252, 0.16);
-  --blasto-queued-text: #C084FC;
-  --blasto-module-accent: #60A5FA;
-  --blasto-module-accent-text: #60A5FA;
-  --blasto-module-soft: rgba(96, 165, 250, 0.16);
-  --blasto-module-border: #364E71;
-  --blasto-scrim: rgba(20, 19, 24, 0.56);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-theme="dark"]) {
-    color-scheme: dark;
-    --blasto-bg: #141318;
-    --blasto-bg-sunken: #1B1A22;
-    --blasto-surface: #1E1D24;
-    --blasto-surface-raised: #262530;
-    --blasto-surface-alt: #262530;
-    --blasto-surface-hover: #262530;
-    --blasto-ink: #F6F5FA;
-    --blasto-muted: #A4A1B5;
-    --blasto-line: #2E2C3A;
-    --blasto-line-strong: #3F3C50;
-    --blasto-card-line: #302E3D;
-    --blasto-accent: #FF785A;
-    --blasto-accent-hover: #FF896E;
-    --blasto-accent-soft: rgba(255, 120, 90, 0.16);
-    --blasto-on-accent: #141318;
-    --blasto-gradient-brand: linear-gradient(135deg, #FF785A, #FF946E);
-    --blasto-gradient-primary: linear-gradient(135deg, #FF785A, #FF946E);
-    --blasto-gradient-primary-hover: linear-gradient(135deg, #FF896E, #FFA382);
-    --blasto-primary-fill: var(--blasto-gradient-primary);
-    --blasto-primary-fill-hover: var(--blasto-gradient-primary-hover);
-    --blasto-canvas-gradient:
-      radial-gradient(circle at 18% 12%, rgba(255, 120, 90, 0.12), transparent 34%),
-      radial-gradient(circle at 82% 20%, rgba(192, 132, 252, 0.12), transparent 36%),
-      radial-gradient(circle at 50% 90%, rgba(52, 211, 153, 0.08), transparent 40%),
-      #141318;
-    --blasto-shadow-card: 0 12px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-    --blasto-shadow-raised: 0 4px 10px rgba(0, 0, 0, 0.40), 0 16px 36px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-    --blasto-shadow-overlay: 0 10px 20px rgba(0, 0, 0, 0.45), 0 28px 64px rgba(0, 0, 0, 0.55);
-    --blasto-shadow-primary: 0 4px 16px rgba(255, 120, 90, 0.32);
-    --blasto-success: #34D399;
-    --blasto-success-bg: rgba(52, 211, 153, 0.15);
-    --blasto-success-text: #34D399;
-    --blasto-warning: #FBBF24;
-    --blasto-warning-bg: rgba(251, 191, 36, 0.15);
-    --blasto-warning-text: #FBBF24;
-    --blasto-danger: #FB7185;
-    --blasto-danger-bg: rgba(251, 113, 133, 0.16);
-    --blasto-danger-text: #FB7185;
-    --blasto-info: #60A5FA;
-    --blasto-info-bg: rgba(96, 165, 250, 0.16);
-    --blasto-info-text: #60A5FA;
-    --blasto-queued: #C084FC;
-    --blasto-queued-bg: rgba(192, 132, 252, 0.16);
-    --blasto-queued-text: #C084FC;
-    --blasto-module-accent: #60A5FA;
-    --blasto-module-accent-text: #60A5FA;
-    --blasto-module-soft: rgba(96, 165, 250, 0.16);
-    --blasto-module-border: #364E71;
-    --blasto-scrim: rgba(20, 19, 24, 0.56);
-  }
-}
-
+/* Blasto Vibe product UI: Warm Light and Focused Dark. light-dark() follows color-scheme, so System tracks the OS. */
 :root {
-  --blasto-font-display: 'Outfit', 'Inter Tight', system-ui, sans-serif;
-  --blasto-font-body: 'Geist', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --blasto-font-mono: 'Geist Mono', 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
-  --blasto-radius-button: 11px;
-  --blasto-radius-input: 10px;
-  --blasto-radius-card: 16px;
-  --blasto-radius-dialog: 20px;
-  --blasto-radius-pill: 999px;
+  color-scheme: light dark;
+  --bg: light-dark(#faf9f5, #18191b);
+  --surface: light-dark(#fffefb, #1f2124);
+  --surface-subtle: light-dark(#f3f1e9, #1f2124);
+  --surface-raised: light-dark(#fffefb, #222427);
+  --bubble: light-dark(#efece2, #1f2124);
+  --hover: light-dark(#e9e6db, #2d3034);
+  --selected: light-dark(#e6e2d5, #2d3034);
+  --line: light-dark(#e5e1d5, #2b2d31);
+  --line2: light-dark(#dad5c6, #3a3d42);
+  --line-focus: light-dark(#b9b29d, #6a6e75);
+  --ink: light-dark(#1f1e1d, #e8e8e6);
+  --soft: light-dark(#57544d, #b4b7bb);
+  --mute: light-dark(#6d6a61, #92969c);
+  --accent: light-dark(#d9481c, #f29a75);
+  /* Accent for text and labeled buttons. White on the light accent is below 4.5:1. */
+  --accent-strong: light-dark(#c23f17, #f29a75);
+  --on-accent: light-dark(#ffffff, #1c1512);
+  --green: light-dark(#2f6f43, #86c795);
+  --red: light-dark(#b3341c, #ec8f7f);
+  --scrim: light-dark(rgb(31 30 29 / .32), rgb(0 0 0 / .35));
+  --shadow-composer: 0 1px 2px light-dark(rgb(60 50 30 / .05), transparent), 0 8px 28px light-dark(rgb(60 50 30 / .07), transparent);
+  --shadow-overlay: 0 20px 60px light-dark(rgb(60 50 30 / .18), rgb(0 0 0 / .5));
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
 }
+:root[data-theme="light"] { color-scheme: light }
+:root[data-theme="dark"] { color-scheme: dark }

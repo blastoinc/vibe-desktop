@@ -9,17 +9,13 @@ function callbackPage(lang, ok, preference = 'system') {
   const title = translator(lang)(ok ? 'authComplete' : 'authInvalid')
   return '<!doctype html><html lang="' + lang + '" data-theme="' + theme + '" data-module="vibe"><head>' +
     '<meta charset="utf-8"><meta name="color-scheme" content="light dark"><style>' +
-    ':root{color-scheme:light;--bg:#F8F7FC;--surface:#FFFFFF;--ink:#161529;--muted:#5B587A;--line:#E3E0F2;' +
-    '--accent:#7C3AED;--ok:#0B7D72;--okbg:#E6FAF8;--bad:#D11B43;--badbg:#FFEBEF}' +
-    ':root[data-theme=dark]{color-scheme:dark;--bg:#141318;--surface:#1E1D24;--ink:#F6F5FA;--muted:#A4A1B5;' +
-    '--line:#2E2C3A;--accent:#FF785A;--ok:#34D399;--okbg:rgba(52,211,153,.15);--bad:#FB7185;--badbg:rgba(251,113,133,.16)}' +
-    '@media (prefers-color-scheme:dark){:root:not([data-theme=light]):not([data-theme=dark]){color-scheme:dark;' +
-    '--bg:#141318;--surface:#1E1D24;--ink:#F6F5FA;--muted:#A4A1B5;--line:#2E2C3A;--accent:#FF785A;' +
-    '--ok:#34D399;--okbg:rgba(52,211,153,.15);--bad:#FB7185;--badbg:rgba(251,113,133,.16)}}' +
+    ':root{color-scheme:light dark;--bg:light-dark(#faf9f5,#18191b);--ink:light-dark(#1f1e1d,#e8e8e6);' +
+    '--dot:' + (ok ? 'light-dark(#2f6f43,#86c795)' : 'light-dark(#b3341c,#ec8f7f)') + '}' +
+    ':root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}' +
     'body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);' +
-    'font:16px/1.5 Geist,Inter,system-ui,sans-serif}main{background:var(--surface);border:1px solid var(--line);' +
-    'border-radius:20px;padding:28px 32px;max-width:28rem;box-shadow:0 8px 28px rgba(76,58,158,.08)}' +
-    'p{margin:0;padding:8px 12px;border-radius:999px;font-weight:600;background:' + (ok ? 'var(--okbg);color:var(--ok)' : 'var(--badbg);color:var(--bad)') + '}' +
+    'font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}main{padding:24px}' +
+    'p{display:flex;align-items:baseline;gap:10px;margin:0}' +
+    'p::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--dot)}' +
     '</style></head><body><main><p>' + title + '</p></main></body></html>'
 }
 

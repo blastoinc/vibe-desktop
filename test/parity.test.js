@@ -135,15 +135,34 @@ test('download names, localized notices, reveal and context menu', () => {
   }
 })
 
-test('locked 06/03 tokens, preference sanitization and profile sync', async () => {
+test('Warm Light and Focused Dark tokens, preference sanitization and profile sync', async () => {
   assert.equal(preference('dark'), 'dark')
   assert.equal(preference('purple'), 'system')
-  assert.equal(canvas(false), '#F8F7FC')
-  assert.equal(canvas(true), '#141318')
+  assert.equal(canvas(false), '#FAF9F5')
+  assert.equal(canvas(true), '#18191B')
   const tokens = fs.readFileSync('src/renderer/tokens.css', 'utf8')
-  for (const value of ['#F8F7FC', '#141318', '#7C3AED', '#FF785A', '#0D9488', '#34D399',
-    'Outfit', 'Geist', '11px', '16px', '20px', '999px']) {
-    assert.ok(tokens.includes(value), value)
+  const pairs = Object.fromEntries([...tokens.matchAll(/--([\w-]+): light-dark\((#\w{6}), (#\w{6})\);/g)]
+    .map(([, name, light, dark]) => [name, [light, dark]]))
+  for (const [name, light, dark] of [
+    ['bg', canvas(false).toLowerCase(), canvas(true).toLowerCase()],
+    ['surface', '#fffefb', '#1f2124'], ['line', '#e5e1d5', '#2b2d31'], ['ink', '#1f1e1d', '#e8e8e6'],
+    ['soft', '#57544d', '#b4b7bb'], ['mute', '#6d6a61', '#92969c'], ['accent', '#d9481c', '#f29a75'],
+    ['green', '#2f6f43', '#86c795'], ['red', '#b3341c', '#ec8f7f']
+  ]) assert.deepEqual(pairs[name], [light, dark], name)
+  for (const [name, light] of [['surface-subtle', '#f3f1e9'], ['bubble', '#efece2'], ['hover', '#e9e6db']]) {
+    assert.equal(pairs[name][0], light, name)
+  }
+  assert.equal(pairs.line2[1], '#3a3d42')
+  // System follows the OS unless the user picks an appearance.
+  assert.match(tokens, /:root \{\s*color-scheme: light dark;/)
+  for (const theme of ['light', 'dark']) assert.ok(tokens.includes(`:root[data-theme="${theme}"] { color-scheme: ${theme} }`))
+  // Every custom property used by the renderer exists, and colors come only from the tokens.
+  for (const name of ['shell', 'switcher', 'find']) {
+    const css = fs.readFileSync('src/renderer/' + name + '.css', 'utf8')
+    for (const [, token] of css.matchAll(/var\(--([\w-]+)\)/g)) {
+      assert.ok((tokens + css).includes('--' + token + ':'), name + ': ' + token)
+    }
+    assert.doesNotMatch(css, /#[\da-f]{3,8}\b|rgba?\(|gradient/i, name)
   }
   assert.equal(spec.theme.default, 'system')
   assert.deepEqual(spec.theme.preference, ['system', 'light', 'dark'])
@@ -163,6 +182,6 @@ test('locked 06/03 tokens, preference sanitization and profile sync', async () =
   assert.equal(await profileTheme(async () => { throw new Error('offline') }, origin), null)
   const page = callbackPage('en', true, 'dark')
   assert.match(page, /data-theme="dark"/)
-  assert.match(page, /#141318/)
+  assert.match(page, /#18191b/)
   assert.match(page, /Sign-in received/)
 })

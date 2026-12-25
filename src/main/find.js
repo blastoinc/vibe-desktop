@@ -1,8 +1,9 @@
 const { pathToFileURL } = require('node:url')
 const paths = require('./paths')
 const { preferences } = require('./security')
+const { canvas } = require('../shared/theme')
 
-function finder({ BrowserWindow, ipcMain }, parent, messages, target = parent.webContents, background = () => '#F8F7FC') {
+function finder({ BrowserWindow, ipcMain }, parent, messages, target = parent.webContents, background = () => canvas(false)) {
   const url = pathToFileURL(paths.find).href
   let panel
   ipcMain.handle('find', (event, query, forward, next) => {
@@ -23,7 +24,7 @@ function finder({ BrowserWindow, ipcMain }, parent, messages, target = parent.we
     refresh,
     open() {
       if (panel) return panel.focus()
-      panel = new BrowserWindow({ parent, width: 490, height: 120, resizable: false,
+      panel = new BrowserWindow({ parent, width: 440, height: 56, useContentSize: true, resizable: false,
         title: messages().find, backgroundColor: background(),
         webPreferences: { ...preferences, preload: paths.findPreload } })
       panel.removeMenu()

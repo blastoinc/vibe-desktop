@@ -1,113 +1,81 @@
 @import "./tokens.css";
 
 :root {
-  color-scheme: light dark;
-  background: var(--blasto-canvas-gradient);
-  color: var(--blasto-ink);
-  font: 15px/1.5 var(--blasto-font-body);
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
 }
 * { box-sizing: border-box }
 body { margin: 0; min-height: 100vh }
-header, .row, .signal, .segmented { display: flex; align-items: center; gap: 10px }
-header { padding: 12px 4vw; justify-content: flex-end }
-main {
-  background: var(--blasto-surface);
-  border: 1px solid var(--blasto-card-line);
-  border-radius: var(--blasto-radius-card);
-  box-shadow: var(--blasto-shadow-card);
-  margin: clamp(10px, 10vh, 120px) auto 32px;
-  padding: 36px 42px;
-  width: min(570px, 92vw);
-}
-.signal { gap: 4px; height: 40px }
-i {
-  width: 6px; height: 13px; border-radius: 8px;
-  background: var(--blasto-gradient-brand);
-}
-i:nth-child(2) { height: 28px }
-i:nth-child(3) { height: 40px }
-i:nth-child(4) { height: 22px }
-h1 {
-  font-family: var(--blasto-font-display);
-  font-size: 30px; letter-spacing: -1px; margin: 16px 0 8px; line-height: 1.2;
-}
-p, output { color: var(--blasto-muted); margin: 0 0 24px }
-aside {
-  border-left: 3px solid var(--blasto-warning);
-  background: var(--blasto-warning-bg);
-  color: var(--blasto-warning-text);
-  border-radius: 0 var(--blasto-radius-input) var(--blasto-radius-input) 0;
-  padding: 12px 18px; margin-top: 24px;
-}
-aside p { color: inherit; margin-bottom: 12px }
-label, h2 { display: block; margin: 22px 0 8px; font-size: 14px; font-weight: 600; color: var(--blasto-ink) }
 button, select, input {
-  background: var(--blasto-surface);
+  min-width: 0;
+  border: 0;
+  background: transparent;
   color: inherit;
   font: inherit;
-  padding: 10px 14px;
-  border: 1px solid var(--blasto-line);
-  min-width: 0;
 }
-button { border-radius: var(--blasto-radius-button); font-weight: 600 }
-select, input { border-radius: var(--blasto-radius-input) }
-header select { background: var(--blasto-surface-alt); padding: 7px; font-size: 14px }
-input { width: 100%; background: var(--blasto-bg-sunken) }
-button, select { cursor: pointer }
-button {
-  background: var(--blasto-primary-fill);
-  color: var(--blasto-on-accent);
-  border-color: transparent;
-  box-shadow: var(--blasto-shadow-primary);
+button, select { min-height: 36px; padding: 0 12px; border-radius: 10px; font-size: 14px; color: var(--soft); cursor: pointer }
+button:hover, select:hover { background: var(--hover); color: var(--ink) }
+button:disabled { opacity: .55; cursor: progress }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+header, .bar, #theme { display: flex; align-items: center }
+header { justify-content: flex-end; gap: 8px; padding: 8px 12px }
+header button, header select { min-height: 32px; font-size: 13px; color: var(--mute) }
+#theme { gap: 2px }
+#theme [aria-checked="true"] { background: var(--selected); color: var(--ink); font-weight: 500 }
+
+main { width: min(480px, 100% - 48px); margin: 0 auto; padding: clamp(24px, 14vh, 140px) 0 40px }
+h1 { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.3; letter-spacing: -.015em; text-wrap: balance }
+
+/* One line is always reserved, so progress never moves the form. */
+output { display: flex; align-items: baseline; gap: 9px; min-height: 21px; margin: 8px 0 20px; font-size: 14px; color: var(--soft) }
+output:not(:empty)::before {
+  content: "";
+  flex: none;
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  translate: 0 -1px;
 }
-button:hover { background: var(--blasto-primary-fill-hover) }
-button:disabled { opacity: .55; cursor: progress; box-shadow: none }
-.secondary {
-  background: transparent;
-  color: var(--blasto-accent);
-  border-color: var(--blasto-line-strong);
-  box-shadow: none;
+output[data-kind="success"]::before { background: var(--green) }
+output[data-kind="danger"] { color: var(--red) }
+output[data-kind="danger"]::before { background: var(--red) }
+output[data-kind="queued"]::before {
+  width: 13px; height: 13px;
+  border: 1.8px solid var(--line2);
+  border-top-color: var(--accent);
+  background: none;
+  translate: 0 2px;
+  animation: spin .9s linear infinite;
 }
-.secondary:hover { background: var(--blasto-accent-soft); color: var(--blasto-accent-hover) }
-.segmented {
-  gap: 0;
-  padding: 3px;
-  background: var(--blasto-bg-sunken);
-  border: 1px solid var(--blasto-line);
-  border-radius: var(--blasto-radius-pill);
+
+label, h2 { display: block; margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--mute) }
+section + section { margin-top: 32px }
+section[hidden] + section { margin-top: 0 }
+.composer {
+  border: 1px solid var(--line2);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-composer);
+  transition: border-color .15s;
 }
-.segmented button {
-  background: transparent;
-  color: var(--blasto-muted);
-  border: 0;
-  box-shadow: none;
-  border-radius: var(--blasto-radius-pill);
-  padding: 6px 12px;
-  font-size: 13px;
-}
-.segmented button[aria-checked="true"] {
-  background: var(--blasto-surface);
-  color: var(--blasto-ink);
-  box-shadow: var(--blasto-shadow-card);
-}
-#server .row { margin-top: 16px; flex-wrap: wrap }
-#server button { flex: auto }
-section + section { border-top: 1px solid var(--blasto-line); margin-top: 24px }
-section[hidden] + section { border: none }
-section div > .entry { margin: 0 6px 6px 0; font-size: 13px; overflow-wrap: anywhere; max-width: 100% }
-output:not(:empty) {
-  display: inline-flex;
-  align-items: center;
-  margin: 20px 0 0;
-  padding: 6px 12px;
-  border-radius: var(--blasto-radius-pill);
-  font-size: 13px;
-  font-weight: 600;
-  background: var(--blasto-info-bg);
-  color: var(--blasto-info-text);
-}
-output[data-kind="queued"] { background: var(--blasto-queued-bg); color: var(--blasto-queued-text) }
-output[data-kind="success"] { background: var(--blasto-success-bg); color: var(--blasto-success-text) }
-output[data-kind="warning"] { background: var(--blasto-warning-bg); color: var(--blasto-warning-text) }
-output[data-kind="danger"] { background: var(--blasto-danger-bg); color: var(--blasto-danger-text) }
-:focus-visible { outline: 2px solid var(--blasto-accent); outline-offset: 3px }
+.composer:focus-within { border-color: var(--line-focus) }
+.composer input { display: block; width: 100%; padding: 14px 16px 8px; font-size: 16px; outline: 0 }
+input::placeholder { color: var(--mute); opacity: 1 }
+.bar { justify-content: space-between; gap: 8px; padding: 4px 8px 8px 4px }
+.primary { padding: 0 16px; background: var(--accent-strong); color: var(--on-accent); font-weight: 600 }
+.primary:hover { background: color-mix(in srgb, var(--accent-strong) 88%, var(--ink)); color: var(--on-accent) }
+/* The launcher opens a project first, so connecting stays quiet there. */
+[data-mode="launcher"] #connect { background: transparent; color: var(--accent-strong) }
+[data-mode="launcher"] #connect:hover { background: var(--hover) }
+
+#safe p { margin: 0 0 16px; color: var(--soft) }
+h2 { margin: 24px 0 4px }
+.entry { display: block; width: 100%; padding: 8px 12px; text-align: left; overflow-wrap: anywhere }
+#projects, #recent { margin-inline: -12px }
+#projects h2, #recent h2 { padding: 0 12px }
+
+@keyframes spin { to { rotate: 1turn } }
+@media (prefers-reduced-motion: reduce) { *, ::before { animation: none !important; transition: none !important } }

@@ -1,7 +1,10 @@
 const { ipcRenderer } = require('electron')
 ipcRenderer.on('labels', (_, labels) => {
   document.querySelector('input').setAttribute('aria-label', labels.find)
-  for (const button of document.querySelectorAll('button')) button.textContent = labels[button.id]
+  for (const button of document.querySelectorAll('button')) {
+    button.title = labels[button.id]
+    button.setAttribute('aria-label', labels[button.id])
+  }
 })
 window.addEventListener('DOMContentLoaded', () => {
   const field = document.querySelector('input')

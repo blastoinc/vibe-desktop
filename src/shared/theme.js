@@ -1,5 +1,5 @@
 const PREFERENCES = ['system', 'light', 'dark']
-const CANVAS = { light: '#F8F7FC', dark: '#141318' }
+const CANVAS = { light: '#FAF9F5', dark: '#18191B' }
 
 function preference(value) {
   return PREFERENCES.includes(value) ? value : 'system'

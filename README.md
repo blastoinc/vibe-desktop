@@ -15,7 +15,7 @@ The first launch suggests https://vibe.blasto.dev. For a self-hosted workspace, 
 | Desktop workspace settings | ⌘ , | Ctrl , |
 | Quit | ⌘ Q | Ctrl Q |
 
-Use the launcher to enter a project or worksheet ID, reopen a recent project, or select a recent workspace and connect. Switching servers clears recent project IDs. Closing the window keeps the app in the tray. Use Quit to stop it. Change appearance among System, Light and Dark in desktop settings, the View menu or the tray, and language in settings or the tray. System follows the OS. Light uses Concept 06 Iridescent Horizon and Dark uses Concept 03 Dusk Atelier.
+Use the launcher to enter a project or worksheet ID, reopen a recent project, or select a recent workspace and connect. Switching servers clears recent project IDs. Closing the window keeps the app in the tray. Use Quit to stop it. Change appearance among System, Light and Dark in desktop settings, the View menu or the tray, and language in settings or the tray. System follows the OS. Light uses the Warm Light palette and Dark uses Focused Dark.
 
 ## Integrations
 

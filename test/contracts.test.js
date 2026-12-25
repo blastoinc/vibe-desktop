@@ -4,6 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { parse } = require('yaml')
 const { catalogs, locales, translator, negotiate, dateTime } = require('../src/shared/i18n')
+const { CANVAS } = require('../src/shared/theme')
 const spec = require('../spec/service.json')
 const i18n = require('../spec/i18n.json')
 const read = file => fs.readFileSync(file, 'utf8')
@@ -23,7 +24,19 @@ test('catalogs match the language contract and preserve placeholders', () => {
     assert.ok(read('build/' + lang + '.lproj/InfoPlist.strings').includes(catalogs[lang].microphoneUsage))
   }
   for (const [, key] of read('src/renderer/shell.html').matchAll(/data-text="(\w+)"/g)) assert.ok(keys.includes(key), key)
-  assert.match(translator('es')('health', { count: 5, time: '12:40' }), /5 .*12:40/)
+  assert.match(translator('es')('health', { time: '12:40' }), /12:40/)
+})
+
+test('user-facing copy has no em dashes', () => {
+  for (const [language, catalog] of Object.entries(catalogs)) {
+    for (const [key, value] of Object.entries(catalog)) assert.doesNotMatch(value, /\u2014/, language + '.' + key)
+  }
+  for (const name of ['shell', 'switcher', 'find']) {
+    for (const type of ['html', 'js', 'css']) {
+      const file = 'src/renderer/' + name + '.' + type
+      if (fs.existsSync(file)) assert.doesNotMatch(read(file), /\u2014/, file)
+    }
+  }
 })
 
 test('Spanish copy uses formal usted and reserves em dashes for empty values', () => {
@@ -90,9 +103,11 @@ test('v5 contract, builder targets, provider, protocol and CI', () => {
   assert.deepEqual(spec.workspace.capabilities, require('../src/main/discovery').capabilities)
   assert.equal(spec.workspace.defaultUrl, require('../src/main/store').DEFAULT)
   assert.deepEqual(spec.theme.preference, ['system', 'light', 'dark'])
-  assert.equal(spec.theme.light, 'Concept 06 Iridescent Horizon')
-  assert.equal(spec.theme.dark, 'Concept 03 Dusk Atelier')
-  assert.ok(fs.existsSync('spec/service.blastospec'))
+  assert.equal(spec.theme.light, 'Warm Light')
+  assert.equal(spec.theme.dark, 'Focused Dark')
+  const { theme } = JSON.parse(read('spec/service.blastospec'))
+  assert.deepEqual(theme.canvas, CANVAS)
+  assert.deepEqual([theme.default, theme.light, theme.dark], [spec.theme.default, spec.theme.light, spec.theme.dark])
   for (const name of ['ci', 'release']) {
     const workflow = read('.github/workflows/' + name + '.yml')
     assert.ok(parse(workflow).jobs)
