@@ -122,20 +122,51 @@ function fileSha512(file) {
   return crypto.createHash('sha512').update(fs.readFileSync(file)).digest('base64')
 }
 
-function appBuilderPath() {
+function builderSearchPaths() {
   const search = [path.join(__dirname, '..')]
-  try { search.push(path.dirname(require.resolve('electron-builder'))) } catch {}
-  for (const from of search) {
-    try {
-      const resolved = require(require.resolve('app-builder-bin', { paths: [from] })).appBuilderPath
-      if (resolved) return resolved
-    } catch {}
+  for (const name of ['electron-builder', 'app-builder-lib']) {
+    try { search.push(path.dirname(require.resolve(`${name}/package.json`))) } catch {}
+    try { search.push(path.dirname(require.resolve(name))) } catch {}
   }
-  throw new Error('app-builder is missing. Install dependencies before refreshing DMG metadata.')
+  return search
 }
 
-function rebuildDmgBlockmaps(dmgs) {
+function resolveFromBuilder(request) {
+  for (const from of builderSearchPaths()) {
+    try { return require.resolve(request, { paths: [from] }) } catch {}
+  }
+  return null
+}
+
+function loadBuildBlockMap() {
+  const pkg = resolveFromBuilder('app-builder-lib/package.json')
+  if (!pkg) return null
+  const file = path.join(path.dirname(pkg), 'out/targets/blockmap/blockmap.js')
+  if (!fs.existsSync(file)) return null
+  const { buildBlockMap } = require(file)
+  return typeof buildBlockMap === 'function' ? buildBlockMap : null
+}
+
+function appBuilderPath() {
+  for (const from of builderSearchPaths()) {
+    try {
+      const resolved = require(require.resolve('app-builder-bin', { paths: [from] })).appBuilderPath
+      if (resolved && fs.existsSync(resolved)) return resolved
+    } catch {}
+  }
+  return null
+}
+
+async function rebuildDmgBlockmaps(dmgs) {
+  const buildBlockMap = loadBuildBlockMap()
+  if (buildBlockMap) {
+    for (const dmg of dmgs) await buildBlockMap(dmg, 'gzip', `${dmg}.blockmap`)
+    return
+  }
   const builder = appBuilderPath()
+  if (!builder) {
+    throw new Error('electron-builder blockmap support is missing. Install dependencies before refreshing DMG metadata.')
+  }
   for (const dmg of dmgs) {
     execFileSync(builder, ['blockmap', '--input', dmg, '--output', `${dmg}.blockmap`], { stdio: 'inherit' })
   }
@@ -160,7 +191,7 @@ function updateMacUpdateMetadata(outDir, dmgs) {
   return latest
 }
 
-function notarizeMacos(outDir = 'dist', env = process.env) {
+async function notarizeMacos(outDir = 'dist', env = process.env) {
   applySigningEnv('darwin', env)
   const apps = list(outDir, file => file.endsWith('.app'))
   const dmgs = list(outDir, file => file.endsWith('.dmg'))
@@ -178,7 +209,7 @@ function notarizeMacos(outDir = 'dist', env = process.env) {
       notarize(dmg, env)
       run('xcrun', ['stapler', 'staple', dmg])
     }
-    rebuildDmgBlockmaps(dmgs)
+    await rebuildDmgBlockmaps(dmgs)
     updateMacUpdateMetadata(outDir, dmgs)
     for (const app of apps) verifyApp(app, env.APPLE_TEAM_ID)
     for (const dmg of dmgs) verifyDmg(dmg, env.APPLE_TEAM_ID)
@@ -192,13 +223,15 @@ function notarizeMacos(outDir = 'dist', env = process.env) {
   }
 }
 
-module.exports = { notarizeMacos, verifyApp, verifyDmg, updateMacUpdateMetadata, fileSha512 }
+module.exports = {
+  notarizeMacos, verifyApp, verifyDmg, updateMacUpdateMetadata, fileSha512, rebuildDmgBlockmaps
+}
 
 if (require.main === module) {
-  try {
-    notarizeMacos(process.argv[2] || 'dist')
-  } catch (error) {
-    console.error(process.env.GITHUB_ACTIONS ? `::error::${error.message}` : error.message)
-    process.exitCode = 1
-  }
+  Promise.resolve()
+    .then(() => notarizeMacos(process.argv[2] || 'dist'))
+    .catch(error => {
+      console.error(process.env.GITHUB_ACTIONS ? `::error::${error.message}` : error.message)
+      process.exitCode = 1
+    })
 }
