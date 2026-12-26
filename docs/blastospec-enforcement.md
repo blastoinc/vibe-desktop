@@ -10,7 +10,13 @@ BlastoSpec files use the `.blastospec` extension by default. The checks also rea
 4. `scheduled_review`: the same drift scan, used by the daily Core spec review (`scripts/blastospec_review.py`). When it is not off and drift is found, the review opens a pull request with `docs/blastospec-drift.md`. It never merges.
 5. `pr_reminder`: reports a missing pull request template, or one that does not ask whether the BlastoSpec was updated.
 
-Each check is `off`, `warn` or `required`. The default is `warn`: findings are printed and the check passes. Set a check to `required` once the existing gaps are cleaned up, and it fails when it finds a gap.
+Each check is `off`, `warn` or `required`. A `warn` check prints its findings and passes. A `required` check fails when it finds a gap. A check that is not set defaults to `warn`.
+
+This repository requires `coverage_check` and `require_spec`, so CI fails when a detected route, command or screen is not in the BlastoSpec, or when the BlastoSpec or a pointer to it is missing. The other checks are `warn`. Set them to `required` once their existing gaps are cleaned up.
+
+In `.blasto` files, comments and top-level `test(...)` assertions are ignored, so a commented-out route does not need an entry.
+
+`python3 scripts/test_blastospec_coverage.py` tests the check itself. The workflow runs it first.
 
 ## Settings
 
@@ -18,8 +24,8 @@ The repository setting is `blastospec.enforcement.json` in the repo root. It is 
 
 ```json
 {
-  "coverage_check": "warn",
-  "require_spec": "warn",
+  "coverage_check": "required",
+  "require_spec": "required",
   "cross_repo": "warn",
   "scheduled_review": "warn",
   "pr_reminder": "warn"
