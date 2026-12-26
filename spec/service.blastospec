@@ -1,6 +1,6 @@
 {
   "id": "vibe-desktop.service",
-  "version": 1,
+  "version": 2,
   "contract": "spec/service.json",
   "theme_preference": ["system", "light", "dark"],
   "theme": {
@@ -10,6 +10,12 @@
     "canvas": { "light": "#FAF9F5", "dark": "#18191B" },
     "accent": { "light": "#D9481C", "dark": "#F29A75" }
   },
+  "views": ["/", "/settings"],
+  "navigate": [
+    { "key": "1", "link": "home", "route": "/", "label": "Coding" },
+    { "key": "2", "link": "settings", "route": "/settings", "label": "Workspace settings" }
+  ],
+  "deepLinks": ["open?origin=...", "project/<id>", "home", "settings", "handoff?title=...&summary=...", "help/docs", "help/assistant"],
   "requests": ["GET /api/profile/theme", "PUT /api/profile/theme"],
   "policy": [
     "Apply nativeTheme.themeSource from the cached theme_preference before creating the window so launch does not flash the wrong canvas.",
@@ -17,15 +23,22 @@
     "Expose System, Light and Dark in desktop settings, the View menu and the tray.",
     "Send the Core access token only to the workspace origin. Sync theme_preference through the workspace profile when a session is available. Keep local appearance when Core is absent or the profile request fails.",
     "Use the Warm Light and Focused Dark tokens on the shell, Cross-App Switcher, find panel, sign-in callback and window chrome.",
-    "Keep the shell to a title, one short status line and its controls. Do not add explanatory paragraphs."
+    "Keep the shell to a title, one short status line and its controls. Do not add explanatory paragraphs.",
+    "Navigate opens only the Coding page and workspace settings. Number the remaining items in order: Coding is 1 and workspace settings is 2.",
+    "Accept blasto-vibe:// links for home, settings, project, handoff, help/docs and help/assistant. Reject ideas, worksheets, vcs, projects, shared, context and worksheet links.",
+    "Open project links and the launcher on the Coding page with ?project=<id>. Remember recent projects from that query. The launcher accepts a project ID only.",
+    "Open Pulse handoff on the Coding page with encoded title and summary parameters.",
+    "Do not show Idea Generator in the File menu or the tray. Keep Help on F1 and CmdOrCtrl+Shift+H."
   ],
   "files": [
     "src/shared/theme.js", "src/main/store.js", "src/main/index.js", "src/main/sync.js", "src/main/menu.js",
-    "src/main/tray.js", "src/main/auth.js", "src/main/sso.js", "src/main/find.js", "src/preload/index.js",
+    "src/main/tray.js", "src/main/auth.js", "src/main/sso.js", "src/main/find.js", "src/main/deep-links.js",
+    "src/preload/index.js",
     "src/renderer/tokens.css", "src/renderer/shell.html", "src/renderer/shell.css", "src/renderer/shell.js",
     "src/renderer/switcher.html", "src/renderer/switcher.css", "src/renderer/switcher.js",
     "src/renderer/find.html", "src/renderer/find.css", "src/preload/find.js",
     "src/shared/locales/en.json", "src/shared/locales/es.json",
-    "spec/service.json", "docs/WEB_PARITY.md", "test/state.test.js", "test/parity.test.js", "test/shell.test.js"
+    "spec/service.json", "docs/WEB_PARITY.md", "test/state.test.js", "test/parity.test.js", "test/shell.test.js",
+    "test/security.test.js", "test/native.test.js", "test/help.test.js"
   ]
 }
