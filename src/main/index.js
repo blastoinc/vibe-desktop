@@ -2,7 +2,7 @@ const electron = require('electron')
 const { app, BrowserWindow, ipcMain, nativeTheme, dialog, Notification, session, shell, screen } = electron
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
-const { preferences, workspace, normalizeBlastoUrl, trusted, guard } = require('./security')
+const { copies, preferences, workspace, normalizeBlastoUrl, trusted, guard } = require('./security')
 const { createStore, createVault, startup } = require('./store')
 const { createSharedAccounts } = require('./shared-accounts')
 const { register, resource, deepLink, views, helpRoutes, sendHelp } = require('./deep-links')
@@ -603,9 +603,10 @@ function start() {
   }
   syncHeaders(persistent, origin, () => language, sso.token, (details, value) => switcher?.observe(details, value))
   persistent.setPermissionCheckHandler((contents, permission, source, details) =>
-    !!contents && contents === active() && permission === 'media' && source === origin() &&
-    details.mediaType === 'audio')
+    !!contents && contents === active() && (copies(permission, source, origin(), details) ||
+    permission === 'media' && source === origin() && details.mediaType === 'audio'))
   persistent.setPermissionRequestHandler((contents, permission, reply, details) => {
+    if (contents && contents === active() && copies(permission, details.requestingUrl, origin(), details)) return reply(true)
     if (!contents || contents !== active() || permission !== 'media' || !details.isMainFrame ||
         !trusted(details.requestingUrl, origin()) || details.mediaTypes?.length !== 1 ||
         details.mediaTypes[0] !== 'audio') return reply(false)

@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { EventEmitter } = require('node:events')
-const { preferences, workspace, workspaceOrigin, normalizeBlastoUrl, trusted, external, guard } = require('../src/main/security')
+const { copies, preferences, workspace, workspaceOrigin, normalizeBlastoUrl, trusted, external, guard } = require('../src/main/security')
 const { deepLink, resource, register } = require('../src/main/deep-links')
 const origin = 'https://team.example'
 const local = 'file:///app/shell.html'
@@ -20,6 +20,16 @@ test('sandboxed web preferences and exact origins', () => {
   assert.ok(trusted(origin + '/settings', origin, local))
   assert.equal(normalizeBlastoUrl('team.example'), origin)
   assert.equal(workspaceOrigin('http://127.0.0.1:9'), 'http://127.0.0.1:9')
+})
+
+test('only the workspace page may put text on the clipboard, and nothing may read it', () => {
+  const write = 'clipboard-sanitized-write', main = { isMainFrame: true }
+  assert.equal(copies(write, origin, origin, main), true)
+  assert.equal(copies(write, origin + '/vibe/start.html', origin, main), true)
+  for (const [permission, source, details] of [['clipboard-read', origin, main], ['media', origin, main], [write, 'https://elsewhere.example', main],
+    [write, origin, { isMainFrame: false }], [write, origin, undefined], [write, undefined, main]]) {
+    assert.equal(copies(permission, source, origin, details), false)
+  }
 })
 
 test('external protocol allowlist and guarded navigation', () => {
