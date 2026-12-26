@@ -4,7 +4,9 @@ Blasto Inc’s Electron client for [Blasto Vibe](https://github.com/blastoinc/vi
 
 ## Connect
 
-The first launch suggests https://vibe.blasto.dev. For a self-hosted workspace, enter its HTTPS origin, including the port if needed. Only connect to a server you trust. Check connection probes the server without browser credentials. Connect requires a successful JSON response from `/api/health`. Discovery at `/api/capabilities` is optional. A network failure during navigation opens a retry screen.
+The first launch asks for your self-hosted Blasto URL. Enter a bare hostname to use HTTPS, or an explicit `http://localhost` or `http://127.0.0.1` address for a local server. The app remembers the last URL and never fills in a hosted default. Sign in with Blasto Core is the primary action. Check connection, connect without Core, and recent workspaces stay under More options. Retry appears only after a connection or sign-in error. Only connect to a server you trust. Check connection probes the server without browser credentials. Connect requires a successful JSON response from `/api/health`. Discovery at `/api/capabilities` is optional. A network failure during navigation opens a retry screen.
+
+Signed-in accounts are stored in the shared Blasto directory so the other Blasto desktop apps can restore the same login. Use the account switcher in the top-right corner to change accounts, add another account, or sign out.
 
 | Action | macOS | Windows and Linux |
 | --- | --- | --- |

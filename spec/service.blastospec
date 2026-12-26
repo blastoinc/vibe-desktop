@@ -24,6 +24,8 @@
     "Send the Core access token only to the workspace origin. Sync theme_preference through the workspace profile when a session is available. Keep local appearance when Core is absent or the profile request fails.",
     "Use the Warm Light and Focused Dark tokens on the shell, Cross-App Switcher, find panel, sign-in callback and window chrome.",
     "Keep the shell to a title, one short status line and its controls. Do not add explanatory paragraphs.",
+    "Show a signed-out card with the Blasto Vibe logo, one Blasto URL field and Sign in with Blasto Core. Remember the last URL. Never prefill a hosted Blasto default. Tuck check connection, connect and recent workspaces under More options. Show Retry only after a connection or sign-in error.",
+    "Share signed-in accounts through the OS Blasto shared-accounts.json store. Restore the active account on launch, focus and file changes. Offer a top-right account switcher with add account, sign out and sign out of all accounts.",
     "Navigate opens only the Coding page and workspace settings. Number the remaining items in order: Coding is 1 and workspace settings is 2.",
     "Accept blasto-vibe:// links for home, settings, project, handoff, help/docs and help/assistant. Reject ideas, worksheets, vcs, projects, shared, context and worksheet links.",
     "Open project links and the launcher on the Coding page with ?project=<id>. Remember recent projects from that query. The launcher accepts a project ID only.",
@@ -31,7 +33,7 @@
     "Do not show Idea Generator in the File menu or the tray. Keep Help on F1 and CmdOrCtrl+Shift+H."
   ],
   "files": [
-    "src/shared/theme.js", "src/main/store.js", "src/main/index.js", "src/main/sync.js", "src/main/menu.js",
+    "src/shared/theme.js", "src/main/store.js", "src/main/shared-accounts.js", "src/main/index.js", "src/main/sync.js", "src/main/menu.js",
     "src/main/tray.js", "src/main/auth.js", "src/main/sso.js", "src/main/find.js", "src/main/deep-links.js",
     "src/preload/index.js",
     "src/renderer/tokens.css", "src/renderer/shell.html", "src/renderer/shell.css", "src/renderer/shell.js",
@@ -39,6 +41,7 @@
     "src/renderer/find.html", "src/renderer/find.css", "src/preload/find.js",
     "src/shared/locales/en.json", "src/shared/locales/es.json",
     "spec/service.json", "docs/WEB_PARITY.md", "test/state.test.js", "test/parity.test.js", "test/shell.test.js",
+    "test/accounts.test.js",
     "test/security.test.js", "test/native.test.js", "test/help.test.js"
   ]
 }

@@ -16,6 +16,25 @@ header {
   background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
+header [role=status] { flex: 1 }
+#account { margin-left: auto; position: relative }
+.avatar {
+  width: 32px; height: 32px; padding: 0; border-radius: 50%;
+  background: var(--accent-strong); color: var(--on-accent); font-weight: 600; font-size: 12px;
+}
+.avatar:hover { background: color-mix(in srgb, var(--accent-strong) 88%, var(--ink)); color: var(--on-accent) }
+.account-menu {
+  position: absolute; top: 40px; right: 0; width: 280px; padding: 8px; border-radius: 14px; z-index: 2;
+}
+.account-card { padding: 10px 12px 12px }
+.account-card strong, .account-row strong { display: block; font-weight: 600; color: var(--ink) }
+.account-card span, .account-row span { display: block; color: var(--mute); font-size: 12px }
+.account-row {
+  display: flex; flex-direction: column; align-items: flex-start; width: 100%;
+  height: auto; min-height: 48px; padding: 8px 12px; border-radius: 9px; text-align: left;
+}
+.account-row:hover, .account-action:hover { background: var(--hover); color: var(--ink) }
+.account-action { display: block; width: 100%; padding: 8px 12px; text-align: left; border-radius: 9px }
 /* The hairline keeps the dark icon tiles visible on the dark canvas. */
 img { display: block; width: 20px; height: 20px; flex: none; border-radius: 21.875%; box-shadow: 0 0 0 1px var(--line2) }
 svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; color: var(--mute) }

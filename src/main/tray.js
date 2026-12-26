@@ -4,7 +4,8 @@ function createTray({ Tray, Menu, nativeImage }, path, actions) {
   const tray = new Tray(process.platform === 'darwin' ? icon.resize({ width: 18 }) : icon)
   tray.on('click', actions.open)
   return (t, state, status) => {
-    const label = new URL(state.workspace).host + ' · ' + t(status)
+    const host = state.workspace ? new URL(state.workspace).host : t('local')
+    const label = host + ' · ' + t(status)
     tray.setToolTip(t('appName') + ' · ' + label)
     const item = name => ({ label: t(name), click: actions[name] })
     tray.setContextMenu(Menu.buildFromTemplate([

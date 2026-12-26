@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { EventEmitter } = require('node:events')
-const { preferences, workspace, trusted, external, guard } = require('../src/main/security')
+const { preferences, workspace, workspaceOrigin, normalizeBlastoUrl, trusted, external, guard } = require('../src/main/security')
 const { deepLink, resource, register } = require('../src/main/deep-links')
 const origin = 'https://team.example'
 const local = 'file:///app/shell.html'
@@ -18,6 +18,8 @@ test('sandboxed web preferences and exact origins', () => {
   }
   assert.ok(trusted(local, origin, local))
   assert.ok(trusted(origin + '/settings', origin, local))
+  assert.equal(normalizeBlastoUrl('team.example'), origin)
+  assert.equal(workspaceOrigin('http://127.0.0.1:9'), 'http://127.0.0.1:9')
 })
 
 test('external protocol allowlist and guarded navigation', () => {

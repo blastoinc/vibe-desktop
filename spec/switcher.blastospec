@@ -17,7 +17,7 @@
     "Use an isolated 48px header with a static mark for zero or one app. Otherwise offer a 240px menu and 480px CmdOrCtrl+K quick jump with local substring search."
   ],
   "files": [
-    "src/main/switcher.js", "src/main/switcher-view.js", "src/main/index.js", "src/main/security.js",
+    "src/main/switcher.js", "src/main/switcher-view.js", "src/main/shared-accounts.js", "src/main/index.js", "src/main/security.js",
     "src/main/sso.js", "src/main/sync.js", "src/main/store.js", "src/main/discovery.js", "src/main/deep-links.js",
     "src/main/menu.js", "src/main/find.js", "src/main/paths.js", "src/preload/index.js", "src/preload/switcher.js",
     "src/renderer/tokens.css", "src/renderer/shell.html", "src/renderer/shell.css", "src/renderer/switcher.html", "src/renderer/switcher.js", "src/renderer/switcher.css",

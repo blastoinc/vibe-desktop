@@ -101,7 +101,8 @@ test('v5 contract, builder targets, provider, protocol and CI', () => {
     for (const item of config[platform].target) assert.deepEqual(item.arch, platform === 'mac' ? ['arm64', 'x64'] : ['x64'])
   }
   assert.deepEqual(spec.workspace.capabilities, require('../src/main/discovery').capabilities)
-  assert.equal(spec.workspace.defaultUrl, require('../src/main/store').DEFAULT)
+  assert.equal(spec.workspace.defaultUrl, null)
+  assert.equal(require('../src/main/store').DEFAULT, '')
   assert.deepEqual(spec.theme.preference, ['system', 'light', 'dark'])
   assert.equal(spec.theme.light, 'Warm Light')
   assert.equal(spec.theme.dark, 'Focused Dark')
@@ -130,6 +131,23 @@ test('PNG dimensions and signature', () => {
     assert.equal(png.readUInt32BE(16), size)
     assert.equal(png.readUInt32BE(20), size)
   }
+})
+
+test('packaged icons are Blasto Vibe assets wired through electron-builder', () => {
+  const config = parse(read('electron-builder.yml'))
+  assert.equal(config.icon, 'build/icon.png')
+  assert.equal(config.mac.icon, 'build/icon.png')
+  assert.equal(config.win.icon, 'build/icon.png')
+  assert.equal(config.linux.icon, 'build/icon.png')
+  assert.equal(config.mac.hardenedRuntime, true)
+  const vibe = fs.readFileSync('assets/repo-icons/vibe.svg', 'utf8')
+  for (const name of ['command-center', 'core', 'pulse', 'bots', 'admin']) {
+    assert.notEqual(vibe, fs.readFileSync('assets/repo-icons/' + name + '.svg', 'utf8'))
+  }
+  assert.match(read('assets/icon.svg'), /M85 255h66l47-113/)
+  assert.match(read('scripts/generate-icons.js'), /generate\(512, 'build\/icon.png'\)/)
+  assert.ok(fs.existsSync('assets/tray-icon.png'))
+  assert.ok(fs.existsSync('assets/icon-256.png'))
 })
 
 test('repository branding hygiene', () => {
