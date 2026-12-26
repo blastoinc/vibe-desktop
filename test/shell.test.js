@@ -88,11 +88,16 @@ test('connection checks report progress, success and failure', async () => {
 
 test('markup stays minimal, labeled and behind its content security policy', () => {
   const shell = read('src/renderer/shell.html')
-  for (const id of ['language', 'theme', 'title', 'status', 'reset', 'identifier', 'projects', 'workspace', 'connect', 'check', 'recent', 'blasto', 'more', 'retry', 'signin-core']) {
+  for (const id of ['language', 'theme', 'title', 'status', 'reset', 'identifier', 'projects', 'workspace', 'connect', 'check', 'recent', 'blasto', 'more', 'retry', 'signin-core', 'qr-signin', 'qr-panel', 'username', 'password']) {
     assert.ok(shell.includes(`id="${id}"`), id)
   }
   assert.equal(shell.match(/<p\b/g).length, 1)
-  for (const id of ['identifier', 'workspace', 'blasto']) assert.ok(shell.includes(`<label for="${id}"`), id)
+  for (const id of ['identifier', 'workspace', 'blasto', 'username', 'password']) assert.ok(shell.includes(`<label for="${id}"`), id)
+  assert.match(shell, /<form id="password-login" method="post">/)
+  assert.match(shell, /name="username"[^>]*autocomplete="username"|autocomplete="username"[^>]*name="username"/)
+  assert.match(shell, /name="password"[^>]*autocomplete="current-password"|autocomplete="current-password"[^>]*name="password"/)
+  assert.match(shell, /id="password-submit"[^>]*type="submit"|type="submit"[^>]*id="password-submit"/)
+  assert.doesNotMatch(shell, /id="username"[^>]*autocomplete="off"|id="password"[^>]*autocomplete="off"/)
   assert.match(shell, /repo-icons\/vibe\.svg/)
   assert.doesNotMatch(shell, /blasto\.dev/)
   for (const name of ['shell', 'switcher', 'find']) {

@@ -2,7 +2,7 @@ const api = window.blastoDesktop
 const element = id => document.getElementById(id)
 const statusLine = element('status')
 const themeGroup = element('theme')
-let messages, shown, failed
+let messages, shown, failed, qrTimer, qrTick
 
 function note(text, kind) {
   statusLine.textContent = text || ''
@@ -98,6 +98,7 @@ async function probe(connect, field) {
 }
 
 async function signIn() {
+  stopQr()
   element('signin-core').disabled = element('retry').disabled = true
   note(messages.checking, 'queued')
   try {
@@ -119,8 +120,104 @@ async function signIn() {
   }
 }
 
+function stopQr() {
+  clearInterval(qrTimer)
+  clearInterval(qrTick)
+  qrTimer = qrTick = null
+  api.cancelQr?.()
+}
+
+function showQr(svg) {
+  const host = element('qr-image')
+  host.replaceChildren()
+  if (typeof DOMParser !== 'function' || typeof svg !== 'string') return
+  const node = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
+  if (node?.nodeName?.toLowerCase() === 'svg') host.append(document.importNode(node, true))
+}
+
+function tickQr(expiresAt) {
+  const left = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000))
+  element('qr-countdown').textContent = messages.qrCountdown.replace('{{seconds}}', String(left))
+  if (!left) {
+    stopQr()
+    note(messages.qrExpired, 'danger')
+  }
+}
+
+async function startQr() {
+  stopQr()
+  element('qr-signin').disabled = element('qr-refresh').disabled = true
+  note(messages.checking, 'queued')
+  try {
+    const result = await api.signInQr(element('blasto').value)
+    if (!result || typeof result !== 'object' || !result.svg) {
+      failed = true
+      element('retry').hidden = false
+      note(typeof result === 'string' && result ? result : messages.ssoFailed, 'danger')
+      return
+    }
+    failed = false
+    element('qr-panel').hidden = false
+    showQr(result.svg)
+    note(messages.qrWaiting, 'queued')
+    tickQr(result.expiresAt)
+    qrTick = setInterval(() => tickQr(result.expiresAt), 1000)
+    qrTimer = setInterval(async () => {
+      try {
+        const status = await api.pollQr()
+        if (status === true) {
+          stopQr()
+          note('')
+        } else if (status === 'expired' || status === 'denied') {
+          stopQr()
+          failed = true
+          element('retry').hidden = false
+          note(status === 'expired' ? messages.qrExpired : messages.ssoFailed, 'danger')
+        }
+      } catch {
+        stopQr()
+        failed = true
+        element('retry').hidden = false
+        note(messages.ssoFailed, 'danger')
+      }
+    }, 1500)
+  } catch {
+    failed = true
+    element('retry').hidden = false
+    note(messages.ssoFailed, 'danger')
+  } finally {
+    element('qr-signin').disabled = element('qr-refresh').disabled = false
+  }
+}
+
+async function passwordSignIn() {
+  stopQr()
+  element('password-submit').disabled = true
+  note(messages.checking, 'queued')
+  try {
+    const result = await api.passwordLogin(element('blasto').value, element('username').value, element('password').value)
+    if (result === true || result === '') {
+      failed = false
+      note('')
+    } else {
+      failed = true
+      element('retry').hidden = false
+      note(typeof result === 'string' && result ? result : messages.passwordFailed, 'danger')
+    }
+  } catch {
+    failed = true
+    element('retry').hidden = false
+    note(messages.passwordFailed, 'danger')
+  } finally {
+    element('password-submit').disabled = false
+  }
+}
+
 element('signin').onsubmit = event => { event.preventDefault(); signIn() }
 element('retry').onclick = () => signIn()
+element('qr-signin').onclick = () => startQr()
+element('qr-refresh').onclick = () => startQr()
+element('password-login').onsubmit = event => { event.preventDefault(); passwordSignIn() }
 element('more').onclick = () => more(element('advanced').hidden)
 element('server').onsubmit = event => { event.preventDefault(); probe(true, 'blasto') }
 element('check').onclick = () => probe(false, 'blasto')

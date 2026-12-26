@@ -43,22 +43,37 @@
     <section id="login" class="card">
       <img class="logo" src="../../assets/repo-icons/vibe.svg" alt="" aria-hidden="true">
       <h1 id="title"></h1>
-      <form id="signin" novalidate>
+      <form id="signin" method="post" novalidate>
         <label for="blasto" data-text="blastoUrl"></label>
         <div class="composer">
           <input id="blasto" required maxlength="2048" autocomplete="url" spellcheck="false" aria-describedby="status">
           <div class="bar">
-            <button class="primary" id="signin-core" data-text="ssoSignIn"></button>
+            <button class="primary" id="signin-core" type="submit" data-text="ssoSignIn"></button>
             <button type="button" id="retry" data-text="retry" hidden></button>
           </div>
         </div>
       </form>
+      <button type="button" id="qr-signin" data-text="qrSignIn"></button>
+      <div id="qr-panel" hidden>
+        <div id="qr-image"></div>
+        <output id="qr-countdown"></output>
+        <button type="button" id="qr-refresh" data-text="qrRefresh"></button>
+      </div>
       <button type="button" id="more" data-text="moreOptions" aria-expanded="false" aria-controls="advanced"></button>
       <div id="advanced" hidden>
-        <form id="server" novalidate>
+        <form id="password-login" method="post">
+          <label for="username" data-text="username"></label>
+          <input id="username" name="username" autocomplete="username" maxlength="320" spellcheck="false">
+          <label for="password" data-text="password"></label>
+          <input id="password" name="password" type="password" autocomplete="current-password" maxlength="1024">
+          <div class="bar">
+            <button class="primary" id="password-submit" type="submit" data-text="passwordSignIn"></button>
+          </div>
+        </form>
+        <form id="server" method="post" novalidate>
           <div class="bar">
             <button type="button" id="check" data-text="check"></button>
-            <button class="primary" id="connect" data-text="connect"></button>
+            <button class="primary" id="connect" type="submit" data-text="connect"></button>
           </div>
         </form>
         <div id="recent"></div>

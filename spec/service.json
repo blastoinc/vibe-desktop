@@ -16,7 +16,7 @@
     "views": ["/", "/settings"],
     "compatibility": "Additive v1 extensions only. Ignore unknown fields and capabilities. Missing optional capabilities never prevent connection."
   },
-  "desktopCapabilities": ["crossAppSwitcher", "launcher", "recentProjects", "notifications", "tray", "repositoryPicker", "workspaceSwitcher", "pulseHandoff", "nativeDownloads", "fileUploads", "contextMenu", "spellcheck", "findInPage", "themeSync", "localeSync", "coreSSO", "sharedAccounts", "accountSwitcher"],
+  "desktopCapabilities": ["crossAppSwitcher", "launcher", "recentProjects", "notifications", "tray", "repositoryPicker", "workspaceSwitcher", "pulseHandoff", "nativeDownloads", "fileUploads", "contextMenu", "spellcheck", "findInPage", "themeSync", "localeSync", "coreSSO", "sharedAccounts", "accountSwitcher", "qrLogin"],
   "theme": {
     "preference": ["system", "light", "dark"],
     "default": "system",
@@ -49,8 +49,20 @@
       "screen": "Signed-out card with the Blasto Vibe logo, one Blasto URL field and Sign in with Blasto Core",
       "url": "Remember the last entered URL. Normalize a bare hostname to HTTPS. Allow explicit http://localhost and http://127.0.0.1.",
       "defaults": "Never prefill or fall back to a hosted Blasto URL. Each customer enters their own self-hosted origin.",
-      "moreOptions": "Keep check connection, connect without Core, and recent workspaces collapsed until the user opens More options",
-      "retry": "Show Retry only after a connection or sign-in error"
+      "moreOptions": "Keep check connection, connect without Core, username and password sign-in, and recent workspaces collapsed until the user opens More options",
+      "retry": "Show Retry only after a connection or sign-in error",
+      "qr": {
+        "protocol": "blasto://qr-login?v=1",
+        "approve": "POST /api/auth/qr/create with mode approve, then poll GET /api/auth/qr/status with X-QR-Poll-Token",
+        "link": "POST /api/auth/qr/create with mode link from the signed-in account switcher",
+        "payloadApprove": "blasto://qr-login?v=1&core=<encodedCoreUrl>&mode=approve&challenge=<challengeId>",
+        "payloadLink": "blasto://qr-login?v=1&core=<encodedCoreUrl>&mode=link&code=<code>"
+      },
+      "password": {
+        "form": "Username and password use a semantic form with autocomplete username and current-password",
+        "endpoint": "POST /api/auth/login",
+        "core": "Sign in with Blasto Core opens the entered self-hosted Core URL in the system browser"
+      }
     },
     "sharedAccounts": {
       "file": "shared-accounts.json",

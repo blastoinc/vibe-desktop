@@ -199,6 +199,7 @@ function showAccount() {
     accountPanel.append(button)
   }
   for (const [action, key, show] of [
+    ['link', 'linkDevice', true],
     ['add', 'addAccount', true],
     ['sign-out', 'signOut', true],
     ['sign-out-all', 'signOutAll', accountModel.accounts.length > 1]
@@ -209,10 +210,60 @@ function showAccount() {
     button.className = 'account-action'
     button.setAttribute('role', 'menuitem')
     button.textContent = accountModel.messages[key]
-    button.onclick = () => { closeAccount(); bridge.account(action) }
+    button.onclick = () => {
+      closeAccount()
+      if (action === 'link') showLinkQr()
+      else bridge.account(action)
+    }
     accountPanel.append(button)
   }
   accountRoot.append(accountPanel)
+}
+
+let qrPanel, qrTimer, qrTick
+
+function closeLinkQr() {
+  clearInterval(qrTimer)
+  clearInterval(qrTick)
+  qrTimer = qrTick = null
+  qrPanel?.remove()
+  qrPanel = null
+  bridge.expand(false)
+}
+
+function showQrSvg(host, svg) {
+  host.replaceChildren()
+  if (typeof DOMParser !== 'function' || typeof svg !== 'string') return
+  const node = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
+  if (node?.nodeName?.toLowerCase() === 'svg') host.append(document.importNode(node, true))
+}
+
+function tickLink(expiresAt, label) {
+  const left = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000))
+  label.textContent = accountModel.messages.qrCountdown.replace('{{seconds}}', String(left))
+  if (!left) closeLinkQr()
+}
+
+async function showLinkQr() {
+  closeLinkQr()
+  const result = await bridge.account('link')
+  if (!result?.svg) return
+  qrPanel = document.createElement('section')
+  qrPanel.className = 'account-menu qr-panel'
+  const image = document.createElement('div')
+  image.className = 'qr-image'
+  showQrSvg(image, result.svg)
+  const countdown = document.createElement('output')
+  const refresh = document.createElement('button')
+  refresh.type = 'button'
+  refresh.className = 'account-action'
+  refresh.textContent = accountModel.messages.qrRefresh
+  refresh.onclick = () => showLinkQr()
+  qrPanel.append(image, countdown, refresh)
+  accountRoot.append(qrPanel)
+  bridge.expand(true)
+  tickLink(result.expiresAt, countdown)
+  qrTick = setInterval(() => tickLink(result.expiresAt, countdown), 1000)
 }
 
 function renderAccount(model) {
@@ -238,5 +289,6 @@ function renderAccount(model) {
 
 document.addEventListener('click', event => {
   if (accountPanel && accountRoot && !accountRoot.contains(event.target)) closeAccount()
+  if (qrPanel && accountRoot && !accountRoot.contains(event.target)) closeLinkQr()
 }, true)
 bridge.onAccounts?.(renderAccount)

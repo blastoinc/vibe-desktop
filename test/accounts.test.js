@@ -47,9 +47,11 @@ test('shared accounts encrypt tokens, keep schema version 1 and switch the activ
   assert.equal(disk.schemaVersion, 1)
   assert.match(disk.accounts[0].tokens.accessToken, /^enc:v1:/)
   assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /access-one|refresh-one|id-one/)
-  assert.equal(fs.statSync(dir).mode & 0o777, 0o700)
-  assert.equal(fs.statSync(file).mode & 0o777, 0o600)
-  assert.equal(fs.statSync(path.join(dir, 'shared-accounts.key')).mode & 0o777, 0o600)
+  if (process.platform !== 'win32') {
+    assert.equal(fs.statSync(dir).mode & 0o777, 0o700)
+    assert.equal(fs.statSync(file).mode & 0o777, 0o600)
+    assert.equal(fs.statSync(path.join(dir, 'shared-accounts.key')).mode & 0o777, 0o600)
+  }
   assert.equal(fs.readFileSync(path.join(dir, 'shared-accounts.key')).length, 32)
   store.upsert({
     baseUrl: 'https://two.example', coreUrl: 'https://core.example', email: 'grace@example.test',

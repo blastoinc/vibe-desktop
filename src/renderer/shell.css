@@ -31,7 +31,14 @@ h1 { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.3; letter-spac
 .card { text-align: center }
 .logo { display: block; width: 56px; height: 56px; margin: 0 auto 16px; border-radius: 14px }
 .card label, .card .composer, .card #advanced { text-align: left }
-#more { display: block; margin: 16px auto 0; color: var(--mute) }
+#more, #qr-signin { display: block; margin: 16px auto 0; color: var(--mute) }
+#qr-panel { margin-top: 16px }
+#qr-image { display: flex; justify-content: center; margin: 8px 0 }
+#qr-image svg { width: 196px; height: 196px; border-radius: 12px }
+#qr-countdown { justify-content: center; margin: 8px 0 }
+#qr-refresh { display: block; margin: 0 auto }
+#password-login { margin-bottom: 16px }
+#password-login input { display: block; width: 100%; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 10px; background: var(--surface) }
 #retry { margin-left: auto }
 #advanced { margin-top: 16px }
 #advanced .bar { padding: 0; justify-content: flex-start }

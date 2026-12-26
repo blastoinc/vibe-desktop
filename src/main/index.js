@@ -17,7 +17,8 @@ const { catalogs, translator, dateTime } = require('../shared/i18n')
 const { systemLanguage, acceptLanguage, syncHeaders, themePayload } = require('./sync')
 const { applyNative, canvas, preference, profileTheme } = require('../shared/theme')
 const { authentication, parseAuthCallback } = require('./auth')
-const { loginPath, createRequest, ssoManager } = require('./sso')
+const { loginPath, createRequest, discoverCore, ssoManager } = require('./sso')
+const { createQrLogin, approvedSession } = require('./qr-login')
 const { downloads } = require('./downloads')
 const { contextMenu } = require('./context-menu')
 const { finder } = require('./find')
@@ -31,6 +32,8 @@ let auth, sso, client, find, initialToken, shared
 let win, store, tray, checkUpdates, language, t, pending
 let mode = 'first', quitting = false, generation = 0, stableTimer
 let addingAccount = false, loginFailed = false, applyingAccount = false
+let qrFlow = null
+const qr = createQrLogin()
 const state = () => store.get()
 const origin = () => state().workspace
 const local = () => contents.getURL() === shellURL
@@ -415,6 +418,108 @@ function bridges() {
     loginFailed = false
     return true
   })
+  handle('qr-start', true, async input => {
+    const target = normalizeBlastoUrl(input)
+    if (!target || state().recovery) {
+      loginFailed = true
+      return t('invalid')
+    }
+    store.remember(target)
+    const revision = ++generation
+    const result = await discover(target, fetch, { 'Accept-Language': acceptLanguage(language) })
+    if (generation !== revision || !local()) return ''
+    if (!result.online) {
+      loginFailed = true
+      return t('failed')
+    }
+    try {
+      const core = await discoverCore(target, createRequest(electron.net), state().coreOrigin)
+      if (!core) throw new Error('Core unavailable')
+      const created = await qr.create(core.issuer, 'approve')
+      qrFlow = { ...created, workspace: target, clientId: state().ssoClientId, core }
+      loginFailed = false
+      return { svg: created.svg, expiresAt: created.expiresAt, payload: created.payload }
+    } catch {
+      qrFlow = null
+      loginFailed = true
+      return t('ssoFailed')
+    }
+  })
+  handle('qr-poll', true, async () => {
+    if (!qrFlow) return t('ssoFailed')
+    if (Date.now() >= qrFlow.expiresAt) {
+      qrFlow = null
+      return 'expired'
+    }
+    try {
+      const data = await qr.status(qrFlow.coreUrl, qrFlow.challengeId, qrFlow.pollToken)
+      if (data.status === 'pending' || data.status === 'created') return 'pending'
+      if (data.status === 'expired' || data.status === 'denied') {
+        qrFlow = null
+        return data.status
+      }
+      const session = approvedSession(data, {
+        workspace: qrFlow.workspace, coreUrl: qrFlow.coreUrl, clientId: qrFlow.clientId
+      })
+      if (!session) return 'pending'
+      session.tokenUrl = qrFlow.core.tokenUrl
+      session.logoutUrl = qrFlow.core.logoutUrl
+      const workspace = qrFlow.workspace
+      addingAccount = false
+      connect(workspace, '/')
+      if (!sso.restore(session)) {
+        qrFlow = null
+        loginFailed = true
+        return t('ssoFailed')
+      }
+      qrFlow = null
+      loginFailed = false
+      switcher.authenticate()
+      visit('/')
+      return true
+    } catch {
+      return 'pending'
+    }
+  })
+  handle('qr-cancel', true, () => {
+    qrFlow = null
+    return true
+  })
+  handle('password-login', true, async (input, username, password) => {
+    const target = normalizeBlastoUrl(input)
+    if (!target || typeof username !== 'string' || typeof password !== 'string' ||
+        !username.trim() || !password || username.length > 320 || password.length > 1024 || state().recovery) {
+      loginFailed = true
+      return t('invalid')
+    }
+    store.remember(target)
+    const revision = ++generation
+    const result = await discover(target, fetch, { 'Accept-Language': acceptLanguage(language) })
+    if (generation !== revision || !local()) return ''
+    if (!result.online) {
+      loginFailed = true
+      return t('failed')
+    }
+    try {
+      const response = await client.fetch(target + '/api/auth/login', {
+        method: 'POST', redirect: 'error', credentials: 'include', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ username: username.trim(), email: username.trim(), password }),
+        signal: AbortSignal.timeout(10000)
+      })
+      if (!response.ok) {
+        loginFailed = true
+        return t('passwordFailed')
+      }
+      addingAccount = false
+      loginFailed = false
+      connect(target, '/')
+      return true
+    } catch {
+      loginFailed = true
+      return t('passwordFailed')
+    }
+  })
 }
 
 function markStartup() {
@@ -496,7 +601,16 @@ function start() {
     },
     add: addAccount,
     signOut: async () => { await signOut(); return true },
-    signOutAll: async () => { await signOutAll(); return true }
+    signOutAll: async () => { await signOutAll(); return true },
+    link: async () => {
+      try {
+        const core = await sso.find()
+        const token = await sso.token()
+        if (!core || !token) return false
+        const created = await qr.create(core.issuer, 'link', token)
+        return { svg: created.svg, expiresAt: created.expiresAt, payload: created.payload }
+      } catch { return false }
+    }
   })
   find = finder(electron, win, () => catalogs[language], contents, () => canvas(nativeTheme.shouldUseDarkColors))
   auth = authentication({ origin, active, language: () => language, theme: () => state().theme_preference, confirm, focus,

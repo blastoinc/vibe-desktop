@@ -35,6 +35,10 @@ header [role=status] { flex: 1 }
 }
 .account-row:hover, .account-action:hover { background: var(--hover); color: var(--ink) }
 .account-action { display: block; width: 100%; padding: 8px 12px; text-align: left; border-radius: 9px }
+.qr-panel { text-align: center }
+.qr-image { display: flex; justify-content: center; padding: 8px }
+.qr-image svg { width: 196px; height: 196px; border-radius: 12px }
+.qr-panel output { display: block; margin: 8px 0; color: var(--mute); font-size: 12px }
 /* The hairline keeps the dark icon tiles visible on the dark canvas. */
 img { display: block; width: 20px; height: 20px; flex: none; border-radius: 21.875%; box-shadow: 0 0 0 1px var(--line2) }
 svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; color: var(--mute) }

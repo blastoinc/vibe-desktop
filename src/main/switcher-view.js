@@ -71,7 +71,7 @@ function switcherView(electron, win, workspace, client, origin, labels, updateMe
     if (event.sender !== page || !frame || frame !== page.mainFrame || frame.url !== url ||
         args.length !== 1 || typeof args[0] !== 'string') return false
     const [action] = args
-    if (action === 'close' || action === 'restore' || (action === 'expand' && multiple())) {
+    if (action === 'close' || action === 'restore' || action === 'expand') {
       expanded = action === 'expand'
       layout()
       if (expanded) page.focus()
@@ -96,6 +96,7 @@ function switcherView(electron, win, workspace, client, origin, labels, updateMe
     if (action === 'add') return accounts.add()
     if (action === 'sign-out') return accounts.signOut()
     if (action === 'sign-out-all') return accounts.signOutAll()
+    if (action === 'link' || action === 'link-refresh') return accounts.link()
     return false
   })
   page.setWindowOpenHandler(() => ({ action: 'deny' }))
