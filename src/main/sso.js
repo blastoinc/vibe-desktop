@@ -1,5 +1,5 @@
 const { createHash, randomBytes } = require('node:crypto')
-const { parse, workspace, trusted, coreRoute } = require('./security')
+const { parse, workspace, workspaceOrigin, trusted, coreRoute } = require('./security')
 const { callback, startLoopbackAuth } = require('./auth')
 
 const loginPath = '/api/auth/sso/login'
@@ -98,10 +98,13 @@ async function exchange(request, grant, fields) {
   if (!text(data?.access_token) || !text(data.id_token) || !/^bearer$/i.test(data.token_type)) {
     throw new Error('Invalid Core token response')
   }
-  const { sub } = idClaims(data.id_token, grant)
+  const claims = idClaims(data.id_token, grant)
   const { workspace, issuer, clientId, tokenUrl, logoutUrl } = grant
   return {
-    workspace, issuer, clientId, tokenUrl, logoutUrl, sub,
+    workspace, issuer, clientId, tokenUrl, logoutUrl, sub: claims.sub,
+    email: typeof claims.email === 'string' ? claims.email : claims.sub,
+    displayName: typeof claims.name === 'string' ? claims.name : (claims.email || claims.sub),
+    avatarUrl: typeof claims.picture === 'string' ? claims.picture : null,
     access: data.access_token, idToken: data.id_token,
     refresh: text(data.refresh_token) ? data.refresh_token : grant.refresh ?? null,
     expires: Date.now() + (data.expires_in > 0 ? data.expires_in : 300) * 1000
@@ -247,8 +250,17 @@ function ssoManager({ origin, settings, language, theme = () => 'system', reques
     } catch { return false }
   }
 
+  function restore(next) {
+    if (!next) return forget()
+    if (!['workspace', 'issuer', 'clientId', 'tokenUrl', 'sub', 'access', 'idToken'].every(key => text(next?.[key])) ||
+        !Number.isFinite(next.expires)) return false
+    save(next)
+    return true
+  }
+
   return {
-    find, signIn, signOut, token, forget, cancel,
+    find, signIn, signOut, token, forget, cancel, restore,
+    snapshot: () => session,
     enabled: () => !!known()?.core,
     allows: url => coreRoute(url, known()?.core?.issuer),
     receive: data => flow?.transport === 'protocol' && !!flow.complete?.(data)

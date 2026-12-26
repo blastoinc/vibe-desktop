@@ -36,6 +36,9 @@ A workspace uses Blasto Core when `/api/auth/status` or `/api/auth/session` retu
 - **Sign in with Blasto Core** in the File menu, the workspace's own sign-in link and `startOAuthFlow('core', 'loopback' | 'protocol')` open Core in the system browser with Authorization Code and PKCE S256. Other Blasto apps share the Core session in that browser. `onAuthCallback` is not called. Desktop reloads the workspace when sign-in finishes.
 - Core returns to `http://127.0.0.1:<port>/auth/callback` or `blasto-vibe://auth/callback`. GitHub and Cloudflare sign-in keep their `/callback` loopback path.
 - Desktop keeps the tokens in the main process, encrypted by the OS, and adds the access token as a Bearer header to workspace requests only. It renews the token when needed.
+- Signed-in accounts are also written to the shared Blasto `shared-accounts.json` store so the other Blasto desktop apps can restore the same login. Tokens in that file use AES-256-GCM.
+- Sign in with QR code creates an approve challenge at `POST /api/auth/qr/create`, shows `blasto://qr-login?v=1&core=<encodedCoreUrl>&mode=approve&challenge=<challengeId>`, and polls `GET /api/auth/qr/status` with `X-QR-Poll-Token`. Approval signs in and saves the shared account. The account switcher can create a link challenge with `mode: "link"` and show `blasto://qr-login?v=1&core=<encodedCoreUrl>&mode=link&code=<code>` with a countdown and refresh.
+- Username and password sign-in uses a semantic form with `autocomplete="username"` and `autocomplete="current-password"`. Sign in with Blasto Core still opens the entered self-hosted Core URL in the system browser.
 - **Sign out of all Blasto apps** ends the Core session at `end_session_endpoint` with `id_token_hint`. Signing out in the web app does the same.
 - The window may show only `/authorize`, `/api/auth/sso/*` and `/logout` on that exact Core origin.
 

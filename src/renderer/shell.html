@@ -21,13 +21,14 @@
     </div>
   </header>
   <main>
-    <h1 id="title"></h1>
     <output aria-live="polite" id="status"></output>
     <section id="safe" role="alert">
+      <h1 id="safe-title"></h1>
       <p id="warning" data-text="warning"></p>
       <button class="primary" id="reset" data-text="reset" aria-describedby="warning"></button>
     </section>
     <section id="launch">
+      <h1 id="launch-title"></h1>
       <form id="jump" novalidate>
         <label for="identifier" data-text="identifier"></label>
         <div class="composer">
@@ -39,18 +40,57 @@
       </form>
       <div id="projects"></div>
     </section>
-    <section id="setup">
-      <form id="server" novalidate>
-        <label for="workspace" data-text="workspace"></label>
+    <section id="login" class="card">
+      <img class="logo" src="../../assets/repo-icons/vibe.svg" alt="" aria-hidden="true">
+      <h1 id="title"></h1>
+      <form id="signin" method="post" novalidate>
+        <label for="blasto" data-text="blastoUrl"></label>
         <div class="composer">
-          <input id="workspace" type="url" required placeholder="https://vibe.blasto.dev" autocomplete="off" aria-describedby="status">
+          <input id="blasto" required maxlength="2048" autocomplete="url" spellcheck="false" aria-describedby="status">
           <div class="bar">
-            <button type="button" id="check" data-text="check"></button>
-            <button class="primary" id="connect"></button>
+            <button class="primary" id="signin-core" type="submit" data-text="ssoSignIn"></button>
+            <button type="button" id="retry" data-text="retry" hidden></button>
           </div>
         </div>
       </form>
-      <div id="recent"></div>
+      <button type="button" id="qr-signin" data-text="qrSignIn"></button>
+      <div id="qr-panel" hidden>
+        <div id="qr-image"></div>
+        <output id="qr-countdown"></output>
+        <button type="button" id="qr-refresh" data-text="qrRefresh"></button>
+      </div>
+      <button type="button" id="more" data-text="moreOptions" aria-expanded="false" aria-controls="advanced"></button>
+      <div id="advanced" hidden>
+        <form id="password-login" method="post">
+          <label for="username" data-text="username"></label>
+          <input id="username" name="username" autocomplete="username" maxlength="320" spellcheck="false">
+          <label for="password" data-text="password"></label>
+          <input id="password" name="password" type="password" autocomplete="current-password" maxlength="1024">
+          <div class="bar">
+            <button class="primary" id="password-submit" type="submit" data-text="passwordSignIn"></button>
+          </div>
+        </form>
+        <form id="server" method="post" novalidate>
+          <div class="bar">
+            <button type="button" id="check" data-text="check"></button>
+            <button class="primary" id="connect" type="submit" data-text="connect"></button>
+          </div>
+        </form>
+        <div id="recent"></div>
+      </div>
+    </section>
+    <section id="setup">
+      <h1 id="setup-title"></h1>
+      <form id="workspace-form" novalidate>
+        <label for="workspace" data-text="workspace"></label>
+        <div class="composer">
+          <input id="workspace" required maxlength="2048" autocomplete="url" spellcheck="false" aria-describedby="status">
+          <div class="bar">
+            <button type="button" id="setup-check" data-text="check"></button>
+            <button class="primary" id="setup-connect" data-text="connect"></button>
+          </div>
+        </div>
+      </form>
     </section>
   </main>
 </body>

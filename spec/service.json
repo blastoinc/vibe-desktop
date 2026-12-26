@@ -8,7 +8,7 @@
   "platforms": ["macOS", "Windows", "Linux"],
   "workspace": {
     "repository": "blastoinc/vibe",
-    "defaultUrl": "https://vibe.blasto.dev",
+    "defaultUrl": null,
     "discovery": ["/api/capabilities", "/api/health"],
     "capabilities": ["vibe.workspace.v1", "vibe.vcs.v1", "vibe.ideas.v1", "vibe.planning.v1", "vibe.context.v1", "vibe.collaboration.v1"],
     "features": ["chat", "code", "voice_ws", "project_assets", "SSE", "WebSocket", "TOTP", "WebAuthn", "passkeys"],
@@ -16,7 +16,7 @@
     "views": ["/", "/settings"],
     "compatibility": "Additive v1 extensions only. Ignore unknown fields and capabilities. Missing optional capabilities never prevent connection."
   },
-  "desktopCapabilities": ["crossAppSwitcher", "launcher", "recentProjects", "notifications", "tray", "repositoryPicker", "workspaceSwitcher", "pulseHandoff", "nativeDownloads", "fileUploads", "contextMenu", "spellcheck", "findInPage", "themeSync", "localeSync", "coreSSO"],
+  "desktopCapabilities": ["crossAppSwitcher", "launcher", "recentProjects", "notifications", "tray", "repositoryPicker", "workspaceSwitcher", "pulseHandoff", "nativeDownloads", "fileUploads", "contextMenu", "spellcheck", "findInPage", "themeSync", "localeSync", "coreSSO", "sharedAccounts", "accountSwitcher", "qrLogin"],
   "theme": {
     "preference": ["system", "light", "dark"],
     "default": "system",
@@ -44,6 +44,37 @@
       "tokens": {"storage": "Electron safeStorage, or memory without OS encryption", "sentTo": "workspace origin only", "exposedToWeb": false, "refresh": "single use, shared by concurrent requests"},
       "signOut": {"endpoint": "end_session_endpoint", "idTokenHint": true, "scope": "all Blasto apps"},
       "withoutCore": "Password, token, GitHub and Cloudflare sign-in are unchanged"
+    },
+    "login": {
+      "screen": "Signed-out card with the Blasto Vibe logo, one Blasto URL field and Sign in with Blasto Core",
+      "url": "Remember the last entered URL. Normalize a bare hostname to HTTPS. Allow explicit http://localhost and http://127.0.0.1.",
+      "defaults": "Never prefill or fall back to a hosted Blasto URL. Each customer enters their own self-hosted origin.",
+      "moreOptions": "Keep check connection, connect without Core, username and password sign-in, and recent workspaces collapsed until the user opens More options",
+      "retry": "Show Retry only after a connection or sign-in error",
+      "qr": {
+        "protocol": "blasto://qr-login?v=1",
+        "approve": "POST /api/auth/qr/create with mode approve, then poll GET /api/auth/qr/status with X-QR-Poll-Token",
+        "link": "POST /api/auth/qr/create with mode link from the signed-in account switcher",
+        "payloadApprove": "blasto://qr-login?v=1&core=<encodedCoreUrl>&mode=approve&challenge=<challengeId>",
+        "payloadLink": "blasto://qr-login?v=1&core=<encodedCoreUrl>&mode=link&code=<code>"
+      },
+      "password": {
+        "form": "Username and password use a semantic form with autocomplete username and current-password",
+        "endpoint": "POST /api/auth/login",
+        "core": "Sign in with Blasto Core opens the entered self-hosted Core URL in the system browser"
+      }
+    },
+    "sharedAccounts": {
+      "file": "shared-accounts.json",
+      "override": "BLASTO_SHARED_ACCOUNTS_PATH",
+      "macos": "~/Library/Application Support/Blasto/shared-accounts.json",
+      "windows": "%APPDATA%\\Blasto\\shared-accounts.json",
+      "linux": "${XDG_CONFIG_HOME:-~/.config}/Blasto/shared-accounts.json",
+      "schemaVersion": 1,
+      "directoryMode": "0700",
+      "fileMode": "0600",
+      "encryption": "AES-256-GCM with a shared 32-byte key in shared-accounts.key",
+      "restore": "On launch, window focus and shared file changes, restore activeAccountId or the most recently used account"
     }
   },
   "deepLinks": {

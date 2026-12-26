@@ -152,3 +152,145 @@ bridge.onApps(model => {
   }
   brand.replaceChildren(trigger)
 })
+
+const accountRoot = document.querySelector('#account')
+let accountPanel, accountModel
+
+function initials(account) {
+  const source = (account?.displayName || account?.email || '?').trim()
+  return source.split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase() || '?'
+}
+
+function closeAccount() {
+  accountPanel?.remove()
+  accountPanel = null
+  if (!qrPanel) bridge.expand?.(false)
+}
+
+function accountLine(account) {
+  const row = document.createElement('div')
+  const name = document.createElement('strong')
+  name.textContent = account.displayName || account.email
+  const email = document.createElement('span')
+  email.textContent = account.email
+  const host = document.createElement('span')
+  host.textContent = account.host
+  row.append(name, email, host)
+  return row
+}
+
+function showAccount() {
+  if (!accountRoot || !accountModel?.accounts?.length) return
+  closeAccount()
+  const active = accountModel.accounts.find(item => item.id === accountModel.activeAccountId) || accountModel.accounts[0]
+  accountPanel = document.createElement('section')
+  accountPanel.className = 'account-menu'
+  accountPanel.setAttribute('role', 'menu')
+  const card = accountLine(active)
+  card.className = 'account-card'
+  accountPanel.append(card)
+  for (const account of accountModel.accounts) {
+    if (account.id === active.id) continue
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'account-row'
+    button.setAttribute('role', 'menuitem')
+    button.append(accountLine(account))
+    button.onclick = () => { closeAccount(); bridge.account('switch', account.id) }
+    accountPanel.append(button)
+  }
+  for (const [action, key, show] of [
+    ['link', 'linkDevice', true],
+    ['add', 'addAccount', true],
+    ['sign-out', 'signOut', true],
+    ['sign-out-all', 'signOutAll', accountModel.accounts.length > 1]
+  ]) {
+    if (!show) continue
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'account-action'
+    button.setAttribute('role', 'menuitem')
+    button.textContent = accountModel.messages[key]
+    button.onclick = () => {
+      closeAccount()
+      if (action === 'link') showLinkQr()
+      else bridge.account(action)
+    }
+    accountPanel.append(button)
+  }
+  accountRoot.append(accountPanel)
+  bridge.expand?.(true)
+}
+
+let qrPanel, qrTimer, qrTick
+
+function closeLinkQr() {
+  clearInterval(qrTimer)
+  clearInterval(qrTick)
+  qrTimer = qrTick = null
+  qrPanel?.remove()
+  qrPanel = null
+  bridge.expand(false)
+}
+
+function showQrSvg(host, svg) {
+  host.replaceChildren()
+  if (typeof DOMParser !== 'function' || typeof svg !== 'string') return
+  const node = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
+  if (node?.nodeName?.toLowerCase() === 'svg') host.append(document.importNode(node, true))
+}
+
+function tickLink(expiresAt, label) {
+  const left = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000))
+  label.textContent = accountModel.messages.qrCountdown.replace('{{seconds}}', String(left))
+  if (!left) closeLinkQr()
+}
+
+async function showLinkQr() {
+  closeLinkQr()
+  const result = await bridge.account('link')
+  if (!result?.svg) return
+  qrPanel = document.createElement('section')
+  qrPanel.className = 'account-menu qr-panel'
+  const image = document.createElement('div')
+  image.className = 'qr-image'
+  showQrSvg(image, result.svg)
+  const countdown = document.createElement('output')
+  const refresh = document.createElement('button')
+  refresh.type = 'button'
+  refresh.className = 'account-action'
+  refresh.textContent = accountModel.messages.qrRefresh
+  refresh.onclick = () => showLinkQr()
+  qrPanel.append(image, countdown, refresh)
+  accountRoot.append(qrPanel)
+  bridge.expand(true)
+  tickLink(result.expiresAt, countdown)
+  qrTick = setInterval(() => tickLink(result.expiresAt, countdown), 1000)
+}
+
+function renderAccount(model) {
+  if (!accountRoot) return
+  accountModel = model
+  closeAccount()
+  accountRoot.replaceChildren()
+  if (!model?.accounts?.length) return
+  const active = model.accounts.find(item => item.id === model.activeAccountId) || model.accounts[0]
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'avatar'
+  button.textContent = initials(active)
+  button.setAttribute('aria-label', model.messages.accountMenu)
+  button.setAttribute('aria-haspopup', 'menu')
+  button.onclick = event => {
+    event.stopPropagation()
+    if (accountPanel) closeAccount()
+    else showAccount()
+  }
+  accountRoot.append(button)
+}
+
+document.addEventListener('click', event => {
+  if (accountPanel && accountRoot && !accountRoot.contains(event.target)) closeAccount()
+  if (qrPanel && accountRoot && !accountRoot.contains(event.target)) closeLinkQr()
+}, true)
+bridge.onAccounts?.(renderAccount)

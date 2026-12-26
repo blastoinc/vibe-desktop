@@ -1,7 +1,7 @@
 const fs = require('node:fs')
 const { workspaceOrigin: workspace, workspace: httpsOrigin } = require('./security')
 const { preference } = require('../shared/theme')
-const DEFAULT = 'https://vibe.blasto.dev'
+const DEFAULT = ''
 const CLIENT_ID = 'vibe-desktop'
 const pick = (list, value) => list.includes(value) ? value : list[0]
 const recent = values => [...new Set(values)].slice(0, 8)
@@ -11,10 +11,12 @@ function migrate(raw = {}) {
   if (!raw || typeof raw !== 'object') raw = {}
   if (raw.version > 2) throw new Error('Newer settings schema')
   const origin = workspace(raw.workspace || raw.workspaceUrl || raw.serverUrl)
+  const lastBlastoUrl = workspace(raw.lastBlastoUrl) || origin || ''
   const bounds = raw.bounds || {}
   const valid = ['width', 'height', 'x', 'y'].every(k => Number.isSafeInteger(bounds[k]) && Math.abs(bounds[k]) < 65536)
   return {
     version: 2, workspace: origin || DEFAULT, configured: Boolean(origin && (raw.configured ?? raw.version !== 2)),
+    lastBlastoUrl,
     // Optional Core sign-in settings. Without coreOrigin the workspace names its Core.
     coreOrigin: httpsOrigin(raw.coreOrigin),
     ssoClientId: typeof raw.ssoClientId === 'string' && /^[A-Za-z0-9][\w.-]{0,99}$/.test(raw.ssoClientId)
@@ -58,10 +60,15 @@ function createStore(file) {
   return {
     get: () => state, save,
     reset: () => save(migrate()),
+    remember(url) {
+      const origin = workspace(url)
+      if (origin) save({ lastBlastoUrl: origin })
+      return origin
+    },
     connect(origin) {
       if (!workspace(origin)) throw new TypeError('Invalid origin')
-      const other = origin !== state.workspace && { projects: [], coreOrigin: null, ssoClientId: null }
-      save({ workspace: origin, configured: true, ...other,
+      const other = state.configured && origin !== state.workspace && { projects: [], coreOrigin: null, ssoClientId: null }
+      save({ workspace: origin, configured: true, lastBlastoUrl: origin, ...other,
         recentWorkspaces: [origin, ...state.recentWorkspaces] })
     }
   }

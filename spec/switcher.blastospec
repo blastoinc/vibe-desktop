@@ -5,7 +5,7 @@
   "current_app": "vibe",
   "scheme": "blasto-vibe://",
   "requests": ["GET /api/entitlements", "GET /api/app-switcher"],
-  "observed": ["/api/entitlements/sync", "/api/auth/logout", "/api/auth/login", "/api/auth/verify"],
+  "observed": ["/api/entitlements/sync", "/api/auth/logout", "/api/auth/login", "/api/auth/verify", "/api/auth/qr/create"],
   "refresh": ["startup", "authentication", "focus or resume after 30 seconds", "X-Entitlements-Revision", "blasto:entitlements-change detail.revision", "before launch"],
   "policy": [
     "Require api_version 1 and a Vibe switcher with a nonnegative integer revision. Preserve unique entitled rows in response order.",
@@ -14,11 +14,12 @@
     "Resolve only enrolled IDs in main. Probe the registered native protocol and send only the encoded origin. Use the browser if unavailable.",
     "Accept blasto-vibe://open?origin= on startup, open-url or second-instance. Confirm and discover a new workspace before binding. HTTP requires BLASTO_LOCAL_MODE=true and localhost or 127.0.0.1.",
     "Resolve other blasto-vibe:// links only to the Coding page, workspace settings, a project on the Coding page, Pulse handoff on the Coding page, or Help. Do not open /ideas, /worksheets, /vcs, /projects, /shared or /context.",
-    "Use an isolated 48px header with a static mark for zero or one app. Otherwise offer a 240px menu and 480px CmdOrCtrl+K quick jump with local substring search."
+    "Use an isolated 48px header with a static mark for zero or one app. Otherwise offer a 240px menu and 480px CmdOrCtrl+K quick jump with local substring search.",
+    "From the signed-in account switcher, Link a mobile device creates a Core QR challenge with POST /api/auth/qr/create mode link and shows blasto://qr-login?v=1 with a live countdown and refresh."
   ],
   "files": [
-    "src/main/switcher.js", "src/main/switcher-view.js", "src/main/index.js", "src/main/security.js",
-    "src/main/sso.js", "src/main/sync.js", "src/main/store.js", "src/main/discovery.js", "src/main/deep-links.js",
+    "src/main/switcher.js", "src/main/switcher-view.js", "src/main/shared-accounts.js", "src/main/index.js", "src/main/security.js",
+    "src/main/sso.js", "src/main/qr-login.js", "src/shared/qr.js", "src/main/sync.js", "src/main/store.js", "src/main/discovery.js", "src/main/deep-links.js",
     "src/main/menu.js", "src/main/find.js", "src/main/paths.js", "src/preload/index.js", "src/preload/switcher.js",
     "src/renderer/tokens.css", "src/renderer/shell.html", "src/renderer/shell.css", "src/renderer/switcher.html", "src/renderer/switcher.js", "src/renderer/switcher.css",
     "src/shared/locales/en.json", "src/shared/locales/es.json", "assets/repo-icons/*.svg",

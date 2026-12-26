@@ -3,7 +3,7 @@ const { preferences, trusted } = require('./security')
 const { entitlements, probe } = require('./switcher')
 const paths = require('./paths')
 
-function switcherView(electron, win, workspace, client, origin, labels, updateMenu, logout) {
+function switcherView(electron, win, workspace, client, origin, labels, updateMenu, logout, accounts) {
   const { WebContentsView, app, ipcMain, shell, powerMonitor } = electron
   const header = new WebContentsView({ webPreferences: { ...preferences, preload: paths.switcherPreload } })
   const page = header.webContents
@@ -29,12 +29,13 @@ function switcherView(electron, win, workspace, client, origin, labels, updateMe
   }
   function render() {
     if (!ready) return
-    if (!multiple()) {
+    if (!multiple() && !accounts) {
       expanded = false
       layout()
     }
     page.send('apps', { ...labels(), suspended: cache.suspended(),
       apps: cache.rows().map(({ id, name, icon_key }) => ({ id, name, icon_key })) })
+    if (accounts) page.send('accounts', { ...labels(), ...accounts.state() })
   }
   function refresh(throttle = false) {
     if (!signedOut) return cache.refresh(origin(), throttle)
@@ -70,7 +71,7 @@ function switcherView(electron, win, workspace, client, origin, labels, updateMe
     if (event.sender !== page || !frame || frame !== page.mainFrame || frame.url !== url ||
         args.length !== 1 || typeof args[0] !== 'string') return false
     const [action] = args
-    if (action === 'close' || action === 'restore' || (action === 'expand' && multiple())) {
+    if (action === 'close' || action === 'restore' || action === 'expand') {
       expanded = action === 'expand'
       layout()
       if (expanded) page.focus()
@@ -84,6 +85,19 @@ function switcherView(electron, win, workspace, client, origin, labels, updateMe
     const id = web ? action.slice(8) : action
     if (!multiple() || !origin() || !cache.rows().some(row => row.id === id)) return false
     return cache.launch(id, scheme => !web && probe(scheme, app), link => shell.openExternal(link)).catch(() => false)
+  })
+  if (accounts) ipcMain.handle('account', async (event, ...args) => {
+    const frame = event.senderFrame
+    if (event.sender !== page || !frame || frame !== page.mainFrame || frame.url !== url ||
+        args.length !== 2 || typeof args[0] !== 'string' ||
+        !(args[1] === null || typeof args[1] === 'string')) return false
+    const [action, id] = args
+    if (action === 'switch' && typeof id === 'string') return accounts.switchTo(id)
+    if (action === 'add') return accounts.add()
+    if (action === 'sign-out') return accounts.signOut()
+    if (action === 'sign-out-all') return accounts.signOutAll()
+    if (action === 'link' || action === 'link-refresh') return accounts.link()
+    return false
   })
   page.setWindowOpenHandler(() => ({ action: 'deny' }))
   for (const event of ['will-navigate', 'will-frame-navigate', 'will-redirect']) {

@@ -2,7 +2,7 @@ const api = window.blastoDesktop
 const element = id => document.getElementById(id)
 const statusLine = element('status')
 const themeGroup = element('theme')
-let messages, shown
+let messages, shown, failed, qrTimer, qrTick
 
 function note(text, kind) {
   statusLine.textContent = text || ''
@@ -34,6 +34,11 @@ function list(key, entries, select) {
   }
 }
 
+function more(open) {
+  element('advanced').hidden = !open
+  element('more').setAttribute('aria-expanded', String(open))
+}
+
 function render(data) {
   messages = data.messages
   document.documentElement.lang = data.language
@@ -42,39 +47,183 @@ function render(data) {
   themeGroup.setAttribute('aria-label', messages.theme)
   element('language').value = data.preference
   appearance(data.theme_preference || data.theme)
-  element('title').textContent = messages[data.mode]
+  const signedOut = data.mode === 'first' || data.mode === 'offline' || data.addingAccount
+  element('title').textContent = messages[data.addingAccount ? 'addAccount' : data.mode === 'offline' ? 'offline' : 'signInTitle']
+  element('safe-title').textContent = messages.safe
+  element('launch-title').textContent = messages.launcher
+  element('setup-title').textContent = messages.settings
   document.body.dataset.mode = data.mode
   element('safe').hidden = data.mode !== 'safe'
-  element('setup').hidden = data.mode === 'safe'
+  element('login').hidden = !signedOut || data.mode === 'safe'
+  element('setup').hidden = data.mode !== 'settings'
   element('launch').hidden = data.mode !== 'launcher'
-  element('connect').textContent = data.mode === 'offline' ? messages.retry : messages.connect
+  element('retry').hidden = !(failed || data.mode === 'offline' || data.retry)
+  if (!element('blasto').value) element('blasto').value = data.lastBlastoUrl || data.workspace || ''
+  if (!element('workspace').value) element('workspace').value = data.workspace || data.lastBlastoUrl || ''
   list('projects', data.projects, id => api.launch('project', id))
   list('recent', data.recentWorkspaces, url => {
-    element('workspace').value = url
-    element('workspace').focus()
+    element('blasto').value = url
+    element('blasto').focus()
   })
-  // Theme changes also render, so keep the current status unless the view or language changed.
-  const view = data.mode + data.language
+  const view = data.mode + data.language + String(!!data.addingAccount)
   if (view !== shown) {
     shown = view
-    if (data.mode === 'offline') note(messages.failed, 'danger')
-    else note('')
+    if (data.mode === 'offline') {
+      failed = true
+      note(messages.failed, 'danger')
+    } else if (!failed) note('')
   }
   document.body.hidden = false
 }
 
-async function probe(connect) {
+async function probe(connect, field) {
+  const input = element(field)
   element('connect').disabled = element('check').disabled = true
+  element('setup-connect').disabled = element('setup-check').disabled = true
   note(messages.checking, 'queued')
   try {
-    const text = await api.probe(element('workspace').value, connect)
+    const text = await api.probe(input.value, connect)
     const kind = !text ? '' : text === messages.failed || text === messages.invalid ? 'danger' : 'success'
+    failed = kind === 'danger'
+    element('retry').hidden = !failed
     note(text, kind)
-  } catch { note(messages.failed, 'danger') }
-  finally { element('connect').disabled = element('check').disabled = false }
+  } catch {
+    failed = true
+    element('retry').hidden = false
+    note(messages.failed, 'danger')
+  } finally {
+    element('connect').disabled = element('check').disabled = false
+    element('setup-connect').disabled = element('setup-check').disabled = false
+  }
 }
-element('server').onsubmit = event => { event.preventDefault(); probe(true) }
-element('check').onclick = () => probe(false)
+
+async function signIn() {
+  stopQr()
+  element('signin-core').disabled = element('retry').disabled = true
+  note(messages.checking, 'queued')
+  try {
+    const result = await api.signIn(element('blasto').value)
+    if (result === true || result === '') {
+      failed = false
+      note('')
+    } else {
+      failed = true
+      element('retry').hidden = false
+      note(typeof result === 'string' && result ? result : messages.ssoFailed, 'danger')
+    }
+  } catch {
+    failed = true
+    element('retry').hidden = false
+    note(messages.ssoFailed, 'danger')
+  } finally {
+    element('signin-core').disabled = element('retry').disabled = false
+  }
+}
+
+function stopQr() {
+  clearInterval(qrTimer)
+  clearInterval(qrTick)
+  qrTimer = qrTick = null
+  api.cancelQr?.()
+}
+
+function showQr(svg) {
+  const host = element('qr-image')
+  host.replaceChildren()
+  if (typeof DOMParser !== 'function' || typeof svg !== 'string') return
+  const node = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
+  if (node?.nodeName?.toLowerCase() === 'svg') host.append(document.importNode(node, true))
+}
+
+function tickQr(expiresAt) {
+  const left = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000))
+  element('qr-countdown').textContent = messages.qrCountdown.replace('{{seconds}}', String(left))
+  if (!left) {
+    stopQr()
+    note(messages.qrExpired, 'danger')
+  }
+}
+
+async function startQr() {
+  stopQr()
+  element('qr-signin').disabled = element('qr-refresh').disabled = true
+  note(messages.checking, 'queued')
+  try {
+    const result = await api.signInQr(element('blasto').value)
+    if (!result || typeof result !== 'object' || !result.svg) {
+      failed = true
+      element('retry').hidden = false
+      note(typeof result === 'string' && result ? result : messages.ssoFailed, 'danger')
+      return
+    }
+    failed = false
+    element('qr-panel').hidden = false
+    showQr(result.svg)
+    note(messages.qrWaiting, 'queued')
+    tickQr(result.expiresAt)
+    qrTick = setInterval(() => tickQr(result.expiresAt), 1000)
+    qrTimer = setInterval(async () => {
+      try {
+        const status = await api.pollQr()
+        if (status === true) {
+          stopQr()
+          note('')
+        } else if (status === 'expired' || status === 'denied') {
+          stopQr()
+          failed = true
+          element('retry').hidden = false
+          note(status === 'expired' ? messages.qrExpired : messages.ssoFailed, 'danger')
+        }
+      } catch {
+        stopQr()
+        failed = true
+        element('retry').hidden = false
+        note(messages.ssoFailed, 'danger')
+      }
+    }, 1500)
+  } catch {
+    failed = true
+    element('retry').hidden = false
+    note(messages.ssoFailed, 'danger')
+  } finally {
+    element('qr-signin').disabled = element('qr-refresh').disabled = false
+  }
+}
+
+async function passwordSignIn() {
+  stopQr()
+  element('password-submit').disabled = true
+  note(messages.checking, 'queued')
+  try {
+    const result = await api.passwordLogin(element('blasto').value, element('username').value, element('password').value)
+    if (result === true || result === '') {
+      failed = false
+      note('')
+    } else {
+      failed = true
+      element('retry').hidden = false
+      note(typeof result === 'string' && result ? result : messages.passwordFailed, 'danger')
+    }
+  } catch {
+    failed = true
+    element('retry').hidden = false
+    note(messages.passwordFailed, 'danger')
+  } finally {
+    element('password-submit').disabled = false
+  }
+}
+
+element('signin').onsubmit = event => { event.preventDefault(); signIn() }
+element('retry').onclick = () => signIn()
+element('qr-signin').onclick = () => startQr()
+element('qr-refresh').onclick = () => startQr()
+element('password-login').onsubmit = event => { event.preventDefault(); passwordSignIn() }
+element('more').onclick = () => more(element('advanced').hidden)
+element('server').onsubmit = event => { event.preventDefault(); probe(true, 'blasto') }
+element('check').onclick = () => probe(false, 'blasto')
+element('workspace-form').onsubmit = event => { event.preventDefault(); probe(true, 'workspace') }
+element('setup-check').onclick = () => probe(false, 'workspace')
+element('setup-connect').onclick = () => probe(true, 'workspace')
 element('reset').onclick = () => api.reset()
 element('jump').onsubmit = async event => {
   event.preventDefault()
@@ -89,9 +238,12 @@ themeGroup.onclick = async event => {
   note(data.synced === false ? messages.themeLocal : messages.themeSaved, data.synced === false ? 'warning' : 'success')
 }
 api.state().then(data => {
-  element('workspace').value = data.workspace
+  element('blasto').value = data.lastBlastoUrl || data.workspace || ''
+  element('workspace').value = data.workspace || data.lastBlastoUrl || ''
   render(data)
-  element(data.mode === 'launcher' ? 'identifier' : data.mode === 'safe' ? 'reset' : 'workspace').focus()
+  const focus = data.mode === 'launcher' ? 'identifier' : data.mode === 'safe' ? 'reset' :
+    data.mode === 'settings' ? 'workspace' : 'blasto'
+  element(focus).focus()
 })
 
 api.onLocaleChanged(() => api.state().then(render))

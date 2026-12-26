@@ -156,7 +156,8 @@ test('collapsed UI is static and quick jump takes over the launcher accelerator 
   const brand = { replaceChildren(value) { node = value } }
   const document = { documentElement: { dataset: {} }, addEventListener: noop,
     createElement: tag => ({ tag, ...element() }),
-    querySelector: key => key === '#brand' ? brand : { content: { cloneNode: () => 'chevron' } } }
+    querySelector: key => key === '#brand' ? brand : key === '#account' ? { replaceChildren() {}, append() {} } :
+      { content: { cloneNode: () => 'chevron' } } }
   const switcher = { onApps: cb => { render = cb }, onJump: cb => { jump = cb } }
   runInNewContext(readFileSync('src/renderer/switcher.js', 'utf8'), { document, window: { switcher } })
   const Menu = { buildFromTemplate: value => value, setApplicationMenu: value => { template = value } }
@@ -209,6 +210,7 @@ test('menu and quick jump wrap, filter, trap Tab and restore focus without reloa
     addEventListener: noop, createElement: element,
     querySelector(key) {
       if (key === '#brand') return brand
+      if (key === '#account') return { replaceChildren() {}, append() {}, contains: () => false }
       if (key === '#chevron') return { content: { cloneNode: element } }
       return template(key === '#jump')
     }

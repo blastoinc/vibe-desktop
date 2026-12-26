@@ -18,9 +18,19 @@ function workspace(value) {
 }
 
 function workspaceOrigin(value) {
-  if (process.env.BLASTO_LOCAL_MODE === 'true' && typeof value === 'string' &&
-      /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(value)) return parse(value)?.origin || null
+  if (typeof value === 'string' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(value.trim())) {
+    return parse(value.trim())?.origin || null
+  }
   return workspace(value)
+}
+
+/** Accept a bare hostname, HTTPS origin, or explicit loopback HTTP URL. */
+function normalizeBlastoUrl(value) {
+  if (typeof value !== 'string') return null
+  let text = value.trim()
+  if (!text || /[\x00-\x20\\]/.test(text)) return null
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(text)) text = 'https://' + text
+  return workspaceOrigin(text)
 }
 
 function trusted(value, origin, shellURL) {
@@ -32,7 +42,7 @@ function trusted(value, origin, shellURL) {
 
 /** The only Core pages that the workspace window may show: sign-in and sign-out. */
 function coreRoute(value, core) {
-  if (!core?.startsWith('https://') || !trusted(value, core)) return false
+  if (!core || !core.startsWith('https://') || !trusted(value, core)) return false
   const { pathname } = new URL(value)
   return ['/authorize', '/logout'].includes(pathname) || pathname.startsWith('/api/auth/sso/')
 }
@@ -78,4 +88,4 @@ function guard(contents, origin, shellURL, open, route, signIn = () => false, ss
     return { action: 'deny' }
   })
 }
-module.exports = { parse, preferences, workspace, workspaceOrigin, trusted, coreRoute, external, guard }
+module.exports = { parse, preferences, workspace, workspaceOrigin, normalizeBlastoUrl, trusted, coreRoute, external, guard }

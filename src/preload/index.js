@@ -30,6 +30,11 @@ if (location.protocol === 'file:') Object.assign(api, {
   preference: (key, value) => ipcRenderer.invoke('preference', key, value),
   /** @param {string} origin @param {boolean} connect */
   probe: (origin, connect) => ipcRenderer.invoke('probe', origin, connect),
+  signIn: url => ipcRenderer.invoke('sign-in', url),
+  signInQr: url => ipcRenderer.invoke('qr-start', url),
+  pollQr: () => ipcRenderer.invoke('qr-poll'),
+  cancelQr: () => ipcRenderer.invoke('qr-cancel'),
+  passwordLogin: (url, username, password) => ipcRenderer.invoke('password-login', url, username, password),
   /** @param {'project'} kind @param {string} id */
   launch: (kind, id) => ipcRenderer.invoke('launch', kind, id),
   /** @returns {Promise<void>} */
