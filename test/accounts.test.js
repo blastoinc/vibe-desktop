@@ -87,3 +87,33 @@ test('shared account mutations reload under a lock so concurrent apps keep both 
   assert.equal(first.snapshot().accounts.length, 2)
   assert.deepEqual(first.snapshot().accounts.map(item => item.email).sort(), ['ada@example.test', 'grace@example.test'])
 })
+
+test('accounts from other Blasto apps survive a change made in Vibe', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blasto-accounts-shared-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const file = path.join(dir, 'shared-accounts.json')
+  const store = createSharedAccounts({ file })
+  const ada = {
+    baseUrl: 'https://one.example', coreUrl: 'https://core.example', email: 'ada@example.test',
+    displayName: 'Ada', tokens: { accessToken: 'access-one', refreshToken: 'refresh-one', idToken: 'id-one', expiresAt: 10 }
+  }
+  store.upsert(ada)
+  const disk = JSON.parse(fs.readFileSync(file, 'utf8'))
+  disk.accounts[0].surface = 'desktop'
+  disk.accounts[0].tokens.expiresAt = '2030-01-01T00:00:00.000Z'
+  const other = { id: 'node|ada', baseUrl: 'http://core.lan', tokens: { sessionCookie: 'enc:v1:a:b:c' } }
+  disk.accounts.push(other)
+  disk.activeAccountId = other.id
+  fs.writeFileSync(file, JSON.stringify(disk))
+  store.load()
+  assert.equal(store.active().tokens.expiresAt, Date.parse('2030-01-01T00:00:00.000Z'))
+  store.upsert({ ...ada, baseUrl: 'https://two.example' }, false)
+  let saved = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.deepEqual(saved.accounts.find(account => account.id === other.id), other)
+  assert.equal(saved.accounts.find(account => account.baseUrl === ada.baseUrl).surface, 'desktop')
+  assert.equal(saved.activeAccountId, other.id)
+  store.setActive(accountId(ada.baseUrl, ada.email))
+  saved = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(saved.accounts.length, 3)
+  assert.equal(saved.activeAccountId, accountId(ada.baseUrl, ada.email))
+})

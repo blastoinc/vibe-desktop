@@ -67,7 +67,8 @@ function manager(core, options = {}) {
   state.sso = ssoManager({
     origin: () => state.workspace, settings: () => migrate({}), language: () => 'en', request: core.request,
     open: async url => { state.launched.push(new URL(url)) }, changed() {}, done: finished,
-    vault: { read: () => options.session ?? null, save: value => state.saved.push(value) }
+    vault: { read: () => options.session ?? null, save: value => state.saved.push(value) },
+    ...options.hooks
   })
   return state
 }
@@ -408,7 +409,60 @@ test('Core settings are optional, validated and scoped to one workspace', t => {
   store.save({ coreOrigin: issuer, ssoClientId: 'my-desktop' })
   store.connect(origin)
   assert.equal(store.get().coreOrigin, issuer)
+  assert.deepEqual(store.coreFor(origin), { coreOrigin: issuer, ssoClientId: 'my-desktop' })
+  assert.deepEqual(store.coreFor('https://other.example'), { coreOrigin: null, ssoClientId: clientId })
   store.connect('https://other.example')
   assert.equal(store.get().coreOrigin, null)
   assert.equal(store.get().ssoClientId, clientId)
+})
+
+test('a QR session without an ID token renews with the same person and still signs out of Core', async () => {
+  const core = servers({ [issuer + '/revoke']: () => ({ status: 200, data: { ok: true } }) })
+  const { sso } = manager(core)
+  assert.equal(sso.restore(saved({ idToken: null })), true)
+  assert.equal(await sso.signOut(), true)
+  assert.deepEqual(core.calls, [[issuer + '/revoke', { token: 'old' }]])
+  const renewing = manager(servers(), { session: saved({ idToken: null, expires: 0 }) })
+  assert.equal(await renewing.sso.token(), 'access1')
+  assert.equal(renewing.sso.snapshot().sub, 'owner')
+  const refused = manager(servers({ [issuer + '/revoke']: () => ({ status: 302 }) }), { session: saved({ idToken: null }) })
+  assert.equal(await refused.sso.signOut(), false)
+})
+
+test('a renewal is marked and a refused one names the session that ended', async () => {
+  const session = saved({ expires: 0 })
+  const run = async (core, newer) => {
+    const calls = []
+    const state = manager(core, { hooks: {
+      vault: { read: () => session, save: (value, details) => calls.push([value?.access ?? null, details]) }, newer, patience: 0
+    } })
+    await state.sso.token()
+    return calls
+  }
+  const theirs = { access: 'theirs', refresh: 'their-refresh', expires: Date.now() + 300000 }
+  assert.deepEqual(await run(servers(), () => theirs), [['theirs', { renewed: true, ended: null }]])
+  const refused = servers({ [issuer + '/token']: () => ({ status: 400, data: { error: 'invalid_grant' } }) })
+  assert.deepEqual(await run(refused, () => undefined), [[null, { renewed: false, ended: session }]])
+  // An account switch made in another app stays, because a renewal does not make its account active.
+  const main = fs.readFileSync('src/main/index.js', 'utf8')
+  assert.match(main, /persistAccount\(value, !renewed\)/)
+})
+
+test('tokens that another Blasto app renewed are used instead of signing everyone out', async () => {
+  const fresh = { access: 'theirs', refresh: 'their-refresh', expires: Date.now() + 300000 }
+  const refused = () => servers({ [issuer + '/token']: () => ({ status: 400, data: { error: 'invalid_grant' } }) })
+  const early = servers()
+  const first = manager(early, { session: saved({ expires: 0 }), hooks: { newer: () => fresh } })
+  assert.equal(await first.sso.token(), 'theirs')
+  assert.equal(early.count(issuer + '/token'), 0)
+  // The other app saves its tokens only after Core has refused this one.
+  let asked = 0
+  const late = manager(refused(), { session: saved({ expires: 0 }), hooks: { newer: () => asked++ ? fresh : undefined } })
+  assert.equal(await late.sso.token(), 'theirs')
+  assert.equal(late.saved.includes(null), false)
+  for (const hooks of [{ newer: () => null, patience: 60000 }, { newer: () => undefined, patience: 0 }]) {
+    const ended = manager(refused(), { session: saved({ expires: 0 }), hooks })
+    assert.equal(await ended.sso.token(), null)
+    assert.deepEqual(ended.saved, [null])
+  }
 })

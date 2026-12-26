@@ -113,7 +113,7 @@ function showShell(next) {
 }
 
 function sessionFromAccount(account) {
-  if (!account?.tokens?.accessToken || !account.coreUrl || !account.tokens.idToken) return null
+  if (!account?.tokens?.accessToken || !account.coreUrl) return null
   return {
     workspace: account.baseUrl, issuer: account.coreUrl,
     clientId: account.clientId || state().ssoClientId,
@@ -126,7 +126,20 @@ function sessionFromAccount(account) {
   }
 }
 
-function persistAccount(session) {
+function newerTokens(active) {
+  try {
+    shared.load()
+    const account = shared.snapshot().accounts.find(item => item.baseUrl === active.workspace &&
+      item.coreUrl === active.issuer && (item.sub === active.sub || (!!active.email && item.email === active.email)))
+    if (!account) return null
+    const next = sessionFromAccount(account)
+    if (!next?.refresh || next.refresh === active.refresh || !(next.expires > active.expires)) return undefined
+    const { access, refresh, idToken, expires, clientId } = next
+    return { access, refresh, idToken, expires, clientId }
+  } catch { return undefined }
+}
+
+function persistAccount(session, makeActive = true) {
   if (!session || !shared) return
   shared.upsert({
     baseUrl: session.workspace, coreUrl: session.issuer, email: session.email || session.sub,
@@ -136,7 +149,7 @@ function persistAccount(session) {
       accessToken: session.access, refreshToken: session.refresh, idToken: session.idToken,
       expiresAt: session.expires
     }
-  })
+  }, makeActive)
 }
 
 async function applyAccount(account, route = '/') {
@@ -447,10 +460,11 @@ function bridges() {
       return t('failed')
     }
     try {
-      const core = await discoverCore(target, createRequest(electron.net), state().coreOrigin)
+      const settings = store.coreFor(target)
+      const core = await discoverCore(target, createRequest(electron.net), settings.coreOrigin)
       if (!core) throw new Error('Core unavailable')
       const created = await qr.create(core.issuer, 'approve')
-      qrFlow = { ...created, workspace: target, clientId: state().ssoClientId, core }
+      qrFlow = { ...created, workspace: target, clientId: settings.ssoClientId, core }
       loginFailed = false
       return { svg: created.svg, expiresAt: created.expiresAt, payload: created.payload }
     } catch {
@@ -466,7 +480,7 @@ function bridges() {
       return 'expired'
     }
     try {
-      const data = await qr.status(qrFlow.coreUrl, qrFlow.challengeId, qrFlow.pollToken)
+      const data = await qr.status(qrFlow.coreUrl, qrFlow.challengeId, qrFlow.pollToken, qrFlow.clientId)
       if (data.status === 'pending' || data.status === 'created') return 'pending'
       if (data.status === 'expired' || data.status === 'denied') {
         qrFlow = null
@@ -475,7 +489,13 @@ function bridges() {
       const session = approvedSession(data, {
         workspace: qrFlow.workspace, coreUrl: qrFlow.coreUrl, clientId: qrFlow.clientId
       })
-      if (!session) return 'pending'
+      if (!session) {
+        if (data.status !== 'approved') return 'pending'
+        // Core hands out the session once and sends no tokens to someone who may not use Vibe.
+        qrFlow = null
+        loginFailed = true
+        return t('ssoFailed')
+      }
       session.tokenUrl = qrFlow.core.tokenUrl
       session.logoutUrl = qrFlow.core.logoutUrl
       const workspace = qrFlow.workspace
@@ -557,11 +577,13 @@ function start() {
     origin: ssoOrigin, settings: state, language: () => language, theme: () => state().theme_preference,
     request: createRequest(electron.net),
     open: url => shell.openExternal(url), changed: refresh,
+    newer: newerTokens,
     vault: {
       read: () => vault.read(),
-      save(value) {
+      save(value, { renewed = false } = {}) {
         vault.save(value)
-        if (value) persistAccount(value)
+        // Renewing in the background must not undo an account switch made in another app.
+        if (value) persistAccount(value, !renewed)
         switcher?.render()
       }
     },
