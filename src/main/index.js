@@ -139,7 +139,7 @@ function newerTokens(active) {
   } catch { return undefined }
 }
 
-function persistAccount(session) {
+function persistAccount(session, makeActive = true) {
   if (!session || !shared) return
   shared.upsert({
     baseUrl: session.workspace, coreUrl: session.issuer, email: session.email || session.sub,
@@ -149,7 +149,7 @@ function persistAccount(session) {
       accessToken: session.access, refreshToken: session.refresh, idToken: session.idToken,
       expiresAt: session.expires
     }
-  })
+  }, makeActive)
 }
 
 async function applyAccount(account, route = '/') {
@@ -579,9 +579,10 @@ function start() {
     newer: newerTokens,
     vault: {
       read: () => vault.read(),
-      save(value) {
+      save(value, { renewed = false } = {}) {
         vault.save(value)
-        if (value) persistAccount(value)
+        // Renewing in the background must not undo an account switch made in another app.
+        if (value) persistAccount(value, !renewed)
         switcher?.render()
       }
     },

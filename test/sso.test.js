@@ -427,6 +427,25 @@ test('a QR session without an ID token renews with the same person and still sig
   assert.equal(await refused.sso.signOut(), false)
 })
 
+test('a renewal is marked and a refused one names the session that ended', async () => {
+  const session = saved({ expires: 0 })
+  const run = async (core, newer) => {
+    const calls = []
+    const state = manager(core, { hooks: {
+      vault: { read: () => session, save: (value, details) => calls.push([value?.access ?? null, details]) }, newer, patience: 0
+    } })
+    await state.sso.token()
+    return calls
+  }
+  const theirs = { access: 'theirs', refresh: 'their-refresh', expires: Date.now() + 300000 }
+  assert.deepEqual(await run(servers(), () => theirs), [['theirs', { renewed: true, ended: null }]])
+  const refused = servers({ [issuer + '/token']: () => ({ status: 400, data: { error: 'invalid_grant' } }) })
+  assert.deepEqual(await run(refused, () => undefined), [[null, { renewed: false, ended: session }]])
+  // An account switch made in another app stays, because a renewal does not make its account active.
+  const main = fs.readFileSync('src/main/index.js', 'utf8')
+  assert.match(main, /persistAccount\(value, !renewed\)/)
+})
+
 test('tokens that another Blasto app renewed are used instead of signing everyone out', async () => {
   const fresh = { access: 'theirs', refresh: 'their-refresh', expires: Date.now() + 300000 }
   const refused = () => servers({ [issuer + '/token']: () => ({ status: 400, data: { error: 'invalid_grant' } }) })
