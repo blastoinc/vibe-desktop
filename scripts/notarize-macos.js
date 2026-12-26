@@ -26,6 +26,26 @@ function detailsOf(target) {
   return `${result.stdout || ''}${result.stderr || ''}`
 }
 
+function loginKeychain() {
+  return path.join(os.homedir(), 'Library/Keychains/login.keychain-db')
+}
+
+function userKeychainSearchList() {
+  return run('security', ['list-keychains', '-d', 'user'])
+    .split(/\r?\n/)
+    .map(line => {
+      const trimmed = line.trim()
+      const quoted = trimmed.match(/^"(.*)"$/)
+      return quoted ? quoted[1] : trimmed
+    })
+    .filter(Boolean)
+}
+
+function setUserKeychainSearchList(keychains) {
+  if (!keychains.length) return
+  run('security', ['list-keychains', '-d', 'user', '-s', ...keychains])
+}
+
 function importIdentity(env, work) {
   const keychain = path.join(work, 'signing.keychain-db')
   const password = crypto.randomBytes(16).toString('hex')
@@ -36,6 +56,7 @@ function importIdentity(env, work) {
   run('security', ['unlock-keychain', '-p', password, keychain])
   run('security', ['import', p12, '-k', keychain, '-P', env.MACOS_CERTIFICATE_PASSWORD, '-T', '/usr/bin/codesign'])
   run('security', ['set-key-partition-list', '-S', 'apple-tool:,apple:,codesign:', '-s', '-k', password, keychain])
+  run('security', ['list-keychains', '-d', 'user', '-s', keychain, loginKeychain()])
   const identities = run('security', ['find-identity', '-v', '-p', 'codesigning', keychain])
   const match = identities.split('\n').find(line =>
     line.includes('Developer ID Application: ') && line.includes(`(${env.APPLE_TEAM_ID})`))
@@ -147,7 +168,9 @@ function notarizeMacos(outDir = 'dist', env = process.env) {
   if (!dmgs.length) throw new Error('No macOS disk images to staple.')
 
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'notarize-'))
+  let previousKeychains
   try {
+    previousKeychains = userKeychainSearchList()
     const { keychain, identity } = importIdentity(env, work)
     for (const app of apps) run('xcrun', ['stapler', 'staple', app])
     for (const dmg of dmgs) {
@@ -160,6 +183,9 @@ function notarizeMacos(outDir = 'dist', env = process.env) {
     for (const app of apps) verifyApp(app, env.APPLE_TEAM_ID)
     for (const dmg of dmgs) verifyDmg(dmg, env.APPLE_TEAM_ID)
   } finally {
+    if (previousKeychains) {
+      try { setUserKeychainSearchList(previousKeychains) } catch {}
+    }
     try { run('security', ['delete-keychain', path.join(work, 'signing.keychain-db')]) } catch {}
     fs.rmSync(work, { recursive: true, force: true })
     if (env.APPLE_API_KEY) fs.rmSync(env.APPLE_API_KEY, { force: true })
