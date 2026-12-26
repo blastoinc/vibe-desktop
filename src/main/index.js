@@ -149,6 +149,7 @@ async function applyAccount(account, route = '/') {
     if (session) sso.restore(session)
     else sso.forget()
     shared.setActive(account.id)
+    switcher?.authenticate()
     visit(route)
     return true
   } finally { applyingAccount = false }
@@ -158,10 +159,23 @@ async function restoreSharedAccount() {
   if (!shared || state().recovery || addingAccount) return false
   shared.load()
   const account = shared.active()
-  if (!account) return false
+  if (!account) {
+    if (sso?.snapshot() || (shared.exists() && state().configured)) {
+      sso?.forget()
+      switcher?.clear()
+      store.save({ configured: false })
+      showShell('first')
+    }
+    return false
+  }
   const current = sso.snapshot()
-  if (state().configured && account.baseUrl === origin() && current?.access === account.tokens?.accessToken &&
-      mode === 'remote') return true
+  const sameAccount = state().configured && account.baseUrl === origin() &&
+    (current?.sub === (account.sub || account.email) || current?.email === account.email)
+  if (sameAccount) {
+    const session = sessionFromAccount(account)
+    if (session && current?.access !== account.tokens?.accessToken) sso.restore(session)
+    if (mode === 'remote' || mode === 'settings' || mode === 'launcher') return true
+  }
   return applyAccount(account, pending || '/')
 }
 
@@ -561,7 +575,10 @@ function start() {
     }
   })
   const vaultSession = vault.read()
-  if (vaultSession && !shared.snapshot().accounts.length) persistAccount(vaultSession)
+  if (vaultSession && !shared.snapshot().accounts.length) {
+    if (shared.exists()) sso.forget()
+    else persistAccount(vaultSession)
+  }
   syncHeaders(persistent, origin, () => language, sso.token, (details, value) => switcher?.observe(details, value))
   persistent.setPermissionCheckHandler((contents, permission, source, details) =>
     !!contents && contents === active() && permission === 'media' && source === origin() &&
@@ -712,7 +729,7 @@ function start() {
     showShell('offline')
   })
   if (state().recovery) showShell('first')
-  else if (shared.active()) restoreSharedAccount().catch(() => showShell('first'))
+  else if (shared.active() || shared.exists()) restoreSharedAccount().catch(() => showShell('first'))
   else if (state().configured) visit(pending || '/')
   else showShell('first')
   switcher.refresh(true)

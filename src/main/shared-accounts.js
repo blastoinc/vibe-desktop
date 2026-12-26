@@ -203,7 +203,39 @@ function createSharedAccounts(options = {}) {
       [...data.accounts].sort((a, b) => b.lastUsedAt - a.lastUsedAt)[0] || null
   }
 
+  function pause(ms) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+  }
+
+  function withLock(mutate) {
+    ensureDir(dir)
+    const lock = file + '.lock'
+    for (let attempt = 0; attempt < 40; attempt++) {
+      try {
+        fs.writeFileSync(lock, String(process.pid), { flag: 'wx', mode: FILE_MODE })
+        try {
+          load()
+          return mutate()
+        } finally {
+          try { fs.unlinkSync(lock) } catch {}
+        }
+      } catch (error) {
+        if (error.code !== 'EEXIST') throw error
+        try {
+          const age = Date.now() - fs.statSync(lock).mtimeMs
+          if (age > 5000) fs.unlinkSync(lock)
+        } catch {}
+        pause(25)
+      }
+    }
+    throw new Error('Shared accounts busy')
+  }
+
   function upsert(account, makeActive = true) {
+    return withLock(() => upsertNow(account, makeActive))
+  }
+
+  function upsertNow(account, makeActive = true) {
     const data = snapshot()
     const now = Date.now()
     const current = data.accounts.find(item => item.id === account.id ||
@@ -223,6 +255,10 @@ function createSharedAccounts(options = {}) {
   }
 
   function setActive(id) {
+    return withLock(() => setActiveNow(id))
+  }
+
+  function setActiveNow(id) {
     const data = snapshot()
     const account = data.accounts.find(item => item.id === id)
     if (!account) return null
@@ -232,6 +268,10 @@ function createSharedAccounts(options = {}) {
   }
 
   function remove(id) {
+    return withLock(() => removeNow(id))
+  }
+
+  function removeNow(id) {
     const data = snapshot()
     const accounts = data.accounts.filter(item => item.id !== id)
     const nextActive = data.activeAccountId === id
@@ -242,8 +282,10 @@ function createSharedAccounts(options = {}) {
   }
 
   function clear() {
-    persist(emptyStore())
-    return snapshot()
+    return withLock(() => {
+      persist(emptyStore())
+      return snapshot()
+    })
   }
 
   function watch(callback) {
@@ -261,6 +303,9 @@ function createSharedAccounts(options = {}) {
   load()
   return {
     file, dir, load, snapshot, active, upsert, setActive, remove, clear, watch,
+    exists() {
+      try { fs.accessSync(file); return true } catch { return false }
+    },
     publicState() {
       const data = snapshot()
       return {

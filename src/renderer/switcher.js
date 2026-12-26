@@ -164,6 +164,7 @@ function initials(account) {
 function closeAccount() {
   accountPanel?.remove()
   accountPanel = null
+  if (!qrPanel) bridge.expand?.(false)
 }
 
 function accountLine(account) {
@@ -218,6 +219,7 @@ function showAccount() {
     accountPanel.append(button)
   }
   accountRoot.append(accountPanel)
+  bridge.expand?.(true)
 }
 
 let qrPanel, qrTimer, qrTick

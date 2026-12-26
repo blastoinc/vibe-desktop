@@ -60,7 +60,7 @@ async function discoverCore(origin, request, pinned = null) {
   let issuer = pinned
   if (!issuer) {
     const target = parse((await request(origin + loginPath)).location)
-    issuer = target?.pathname === '/authorize' ? (workspace(target.origin) || workspaceOrigin(target.origin)) : null
+    issuer = target?.pathname === '/authorize' ? workspace(target.origin) : null
     if (!issuer) throw new Error('Invalid Core redirect')
   }
   const { data } = await request(issuer + '/.well-known/openid-configuration')

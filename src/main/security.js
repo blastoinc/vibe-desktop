@@ -42,7 +42,7 @@ function trusted(value, origin, shellURL) {
 
 /** The only Core pages that the workspace window may show: sign-in and sign-out. */
 function coreRoute(value, core) {
-  if (!core || !(core.startsWith('https://') || workspaceOrigin(core) === core) || !trusted(value, core)) return false
+  if (!core || !core.startsWith('https://') || !trusted(value, core)) return false
   const { pathname } = new URL(value)
   return ['/authorize', '/logout'].includes(pathname) || pathname.startsWith('/api/auth/sso/')
 }

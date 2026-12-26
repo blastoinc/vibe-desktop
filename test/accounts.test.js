@@ -68,3 +68,22 @@ test('shared accounts encrypt tokens, keep schema version 1 and switch the activ
   again.clear()
   assert.deepEqual(again.snapshot(), { schemaVersion: 1, activeAccountId: null, accounts: [] })
 })
+
+test('shared account mutations reload under a lock so concurrent apps keep both writes', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blasto-accounts-lock-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const file = path.join(dir, 'shared-accounts.json')
+  const first = createSharedAccounts({ file })
+  const second = createSharedAccounts({ file })
+  first.upsert({
+    baseUrl: 'https://one.example', coreUrl: 'https://core.example', email: 'ada@example.test',
+    displayName: 'Ada', tokens: { accessToken: 'access-one', refreshToken: 'refresh-one', expiresAt: 10 }
+  })
+  second.upsert({
+    baseUrl: 'https://two.example', coreUrl: 'https://core.example', email: 'grace@example.test',
+    displayName: 'Grace', tokens: { accessToken: 'access-two', refreshToken: 'refresh-two', expiresAt: 20 }
+  })
+  first.load()
+  assert.equal(first.snapshot().accounts.length, 2)
+  assert.deepEqual(first.snapshot().accounts.map(item => item.email).sort(), ['ada@example.test', 'grace@example.test'])
+})

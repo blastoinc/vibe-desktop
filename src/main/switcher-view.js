@@ -29,7 +29,7 @@ function switcherView(electron, win, workspace, client, origin, labels, updateMe
   }
   function render() {
     if (!ready) return
-    if (!multiple()) {
+    if (!multiple() && !accounts) {
       expanded = false
       layout()
     }
