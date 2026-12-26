@@ -578,6 +578,7 @@ function start() {
     request: createRequest(electron.net),
     open: url => shell.openExternal(url), changed: refresh,
     newer: newerTokens,
+    keep(next, spent) { try { shared.renew(spent, next) } catch {} },
     vault: {
       read: () => vault.read(),
       save(value, { renewed = false } = {}) {

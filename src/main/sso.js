@@ -120,9 +120,10 @@ function usable(session) {
 // origin returns null while the app must not use the workspace.
 // newer returns tokens that another Blasto app saved for this session after the current ones, undefined while there are
 // none, and null once the account is gone.
+// keep saves tokens that Core renewed for a session after the person switched away from it.
 function ssoManager({
   origin, settings, language, theme = () => 'system', request, open, vault, changed, done, ended = () => {},
-  newer = () => null, patience = 4000
+  newer = () => null, keep = () => {}, patience = 4000
 }) {
   let found, flow, refreshing
   let session = vault.read()
@@ -229,7 +230,10 @@ function ssoManager({
   function takeNewer(active) {
     const tokens = newer(active)
     if (!tokens) return null
-    save({ ...active, ...tokens }, true)
+    const next = { ...active, ...tokens }
+    // A renewal that is already running continues with these tokens, so callers must keep sharing it.
+    if (refreshing?.session === active) refreshing.session = next
+    save(next, true)
     return session
   }
 
@@ -263,7 +267,11 @@ function ssoManager({
       if (error.refused) save(null)
       return !error.refused && Date.now() < active.expires ? active.access : null
     }
-    if (session !== active) return null
+    if (session !== active) {
+      // Core has already replaced the old tokens, so the account that was open keeps the new ones.
+      keep(next, active.refresh)
+      return null
+    }
     save(next, true)
     return next.access
   }
@@ -273,8 +281,13 @@ function ssoManager({
     if (!active) return null
     if (Date.now() < active.expires - 30000) return active.access
     // Core accepts each refresh token once, so requests share one renewal.
-    refreshing ??= refresh(active).finally(() => { refreshing = null })
-    return refreshing
+    if (refreshing?.session !== active) {
+      const renewal = refreshing = { session: active }
+      renewal.promise = refresh(active).finally(() => {
+        if (refreshing === renewal) refreshing = null
+      })
+    }
+    return refreshing.promise
   }
 
   /** Ends the Core session for every Blasto app. False means that Core did not confirm it. */

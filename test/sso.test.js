@@ -466,3 +466,27 @@ test('tokens that another Blasto app renewed are used instead of signing everyon
     assert.deepEqual(ended.saved, [null])
   }
 })
+
+test('a renewal that finishes after an account switch keeps its tokens and does not block the new account', async () => {
+  let release
+  const held = new Promise(resolve => { release = resolve })
+  const core = servers({ [issuer + '/token']: async (_, { refresh_token: spent }) => {
+    if (spent === 'old-refresh') await held
+    return { status: 200, data: {
+      access_token: spent + '-access', refresh_token: spent + '-next', token_type: 'Bearer', expires_in: 300,
+      id_token: idToken({ iss: issuer, aud: clientId, azp: clientId, sub: spent === 'old-refresh' ? 'owner' : 'other', exp: Date.now() / 1000 + 300 })
+    } }
+  } })
+  const kept = []
+  const { sso } = manager(core, {
+    session: saved({ expires: 0 }), hooks: { keep: (next, spent) => kept.push([spent, next.sub, next.access, next.refresh]) }
+  })
+  const first = sso.token()
+  assert.equal(sso.restore(saved({ sub: 'other', refresh: 'other-refresh', expires: 0 })), true)
+  assert.equal(await sso.token(), 'other-refresh-access')
+  assert.deepEqual(kept, [])
+  release()
+  assert.equal(await first, null)
+  assert.deepEqual(kept, [['old-refresh', 'owner', 'old-refresh-access', 'old-refresh-next']])
+  assert.equal(sso.snapshot().sub, 'other')
+})
