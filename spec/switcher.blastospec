@@ -1,6 +1,6 @@
 {
   "id": "vibe-desktop.cross-app-switcher",
-  "version": 1,
+  "version": 2,
   "contract": "blastoinc/branding/contracts/app-switcher-v1.json",
   "current_app": "vibe",
   "scheme": "blasto-vibe://",
@@ -13,6 +13,7 @@
     "HTTP 402 collapses the switcher and blocks handoff pending successful entitlement verification. Keep host renewal accessible.",
     "Resolve only enrolled IDs in main. Probe the registered native protocol and send only the encoded origin. Use the browser if unavailable.",
     "Accept blasto-vibe://open?origin= on startup, open-url or second-instance. Confirm and discover a new workspace before binding. HTTP requires BLASTO_LOCAL_MODE=true and localhost or 127.0.0.1.",
+    "Resolve other blasto-vibe:// links only to the Coding page, workspace settings, a project on the Coding page, Pulse handoff on the Coding page, or Help. Do not open /ideas, /worksheets, /vcs, /projects, /shared or /context.",
     "Use an isolated 48px header with a static mark for zero or one app. Otherwise offer a 240px menu and 480px CmdOrCtrl+K quick jump with local substring search."
   ],
   "files": [

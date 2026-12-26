@@ -13,10 +13,10 @@
     "capabilities": ["vibe.workspace.v1", "vibe.vcs.v1", "vibe.ideas.v1", "vibe.planning.v1", "vibe.context.v1", "vibe.collaboration.v1"],
     "features": ["chat", "code", "voice_ws", "project_assets", "SSE", "WebSocket", "TOTP", "WebAuthn", "passkeys"],
     "partition": "persist:blasto-vibe",
-    "views": ["/", "/projects", "/ideas", "/worksheets", "/vcs", "/shared", "/context", "/settings"],
+    "views": ["/", "/settings"],
     "compatibility": "Additive v1 extensions only. Ignore unknown fields and capabilities. Missing optional capabilities never prevent connection."
   },
-  "desktopCapabilities": ["crossAppSwitcher", "launcher", "recentProjects", "ideas", "notifications", "tray", "repositoryPicker", "workspaceSwitcher", "pulseHandoff", "nativeDownloads", "fileUploads", "contextMenu", "spellcheck", "findInPage", "themeSync", "localeSync", "coreSSO"],
+  "desktopCapabilities": ["crossAppSwitcher", "launcher", "recentProjects", "notifications", "tray", "repositoryPicker", "workspaceSwitcher", "pulseHandoff", "nativeDownloads", "fileUploads", "contextMenu", "spellcheck", "findInPage", "themeSync", "localeSync", "coreSSO"],
   "theme": {
     "preference": ["system", "light", "dark"],
     "default": "system",
@@ -48,7 +48,7 @@
   },
   "deepLinks": {
     "protocol": "blasto-vibe://",
-    "routes": ["open?origin=...", "project/<id>", "worksheet/<id>", "home", "projects", "ideas", "worksheets", "vcs", "shared", "context", "settings", "handoff?title=...&summary=...", "help/docs", "help/assistant"],
+    "routes": ["open?origin=...", "project/<id>", "home", "settings", "handoff?title=...&summary=...", "help/docs", "help/assistant"],
     "invariant": "Confirm and discover new switcher origins. Resolve other routes only to validated relative paths on the configured workspace."
   },
   "help": {

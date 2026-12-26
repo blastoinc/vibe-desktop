@@ -30,7 +30,7 @@ if (location.protocol === 'file:') Object.assign(api, {
   preference: (key, value) => ipcRenderer.invoke('preference', key, value),
   /** @param {string} origin @param {boolean} connect */
   probe: (origin, connect) => ipcRenderer.invoke('probe', origin, connect),
-  /** @param {'project'|'worksheet'} kind @param {string} id */
+  /** @param {'project'} kind @param {string} id */
   launch: (kind, id) => ipcRenderer.invoke('launch', kind, id),
   /** @returns {Promise<void>} */
   reset: () => ipcRenderer.invoke('reset')

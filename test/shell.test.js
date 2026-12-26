@@ -84,7 +84,7 @@ test('connection checks report progress, success and failure', async () => {
 
 test('markup stays minimal, labeled and behind its content security policy', () => {
   const shell = read('src/renderer/shell.html')
-  for (const id of ['language', 'theme', 'title', 'status', 'reset', 'identifier', 'kind', 'projects', 'workspace', 'connect', 'check', 'recent']) {
+  for (const id of ['language', 'theme', 'title', 'status', 'reset', 'identifier', 'projects', 'workspace', 'connect', 'check', 'recent']) {
     assert.ok(shell.includes(`id="${id}"`), id)
   }
   assert.equal(shell.match(/<p\b/g).length, 1)

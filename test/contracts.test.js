@@ -105,9 +105,15 @@ test('v5 contract, builder targets, provider, protocol and CI', () => {
   assert.deepEqual(spec.theme.preference, ['system', 'light', 'dark'])
   assert.equal(spec.theme.light, 'Warm Light')
   assert.equal(spec.theme.dark, 'Focused Dark')
-  const { theme } = JSON.parse(read('spec/service.blastospec'))
+  const blastospec = JSON.parse(read('spec/service.blastospec'))
+  const { theme } = blastospec
   assert.deepEqual(theme.canvas, CANVAS)
   assert.deepEqual([theme.default, theme.light, theme.dark], [spec.theme.default, spec.theme.light, spec.theme.dark])
+  assert.deepEqual(blastospec.views, spec.workspace.views)
+  assert.deepEqual(blastospec.deepLinks, spec.deepLinks.routes)
+  assert.deepEqual(blastospec.navigate.map(item => item.route), spec.workspace.views)
+  const switcherSpec = JSON.parse(read('spec/switcher.blastospec'))
+  assert.ok(switcherSpec.policy.some(rule => rule.includes('/ideas') && rule.includes('/context')))
   for (const name of ['ci', 'release']) {
     const workflow = read('.github/workflows/' + name + '.yml')
     assert.ok(parse(workflow).jobs)

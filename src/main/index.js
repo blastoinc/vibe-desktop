@@ -432,8 +432,10 @@ function start() {
   })
   function remember(_, url) {
     if (mode !== 'remote' || !trusted(url, origin(), shellURL)) return
-    const id = /^\/projects\/([\w-]{1,128})\/?$/.exec(new URL(url).pathname)?.[1]
-    if (id && state().projects[0] !== id) store.save({ projects: [id, ...state().projects] })
+    const id = new URL(url).searchParams.get('project')
+    if (typeof id === 'string' && /^[\w-]{1,128}$/.test(id) && state().projects[0] !== id) {
+      store.save({ projects: [id, ...state().projects] })
+    }
   }
   contents.on('did-navigate', remember)
   contents.on('did-navigate', (_, url) => {

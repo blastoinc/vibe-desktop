@@ -8,14 +8,10 @@ Use Command on macOS or Ctrl on Windows and Linux, plus the digit shown. Prefix 
 
 | Key | Link | Web route | Capability and desktop support |
 | --- | --- | --- | --- |
-| 1 | home | `/` | Chat, code and voice in `vibe.workspace.v1`. Native editing, spellcheck, find and audio consent |
-| 2 | projects | `/projects` | Recent project IDs, `project/<id>` links and the repository picker |
-| 3 | ideas | `/ideas` | Idea Generator, `vibe.ideas.v1`, tray, Pulse handoff and Shift+I with Command or Ctrl |
-| 4 | worksheets | `/worksheets` | Planning Worksheets, `vibe.planning.v1` and `worksheet/<id>` links |
-| 5 | vcs | `/vcs` | Source control through `vibe.vcs.v1`. The server owns Git operations |
-| 6 | shared | `/shared` | Shared projects and collaboration through `vibe.collaboration.v1` |
-| 7 | context | `/context` | Learned context through `vibe.context.v1` |
-| 8 | settings | `/settings` | Web settings. Command or Ctrl plus comma opens desktop preferences |
+| 1 | home | `/` | Coding page. Chat, code and voice in `vibe.workspace.v1`. Native editing, spellcheck, find and audio consent |
+| 2 | settings | `/settings` | Web settings. Command or Ctrl plus comma opens desktop preferences |
+
+`blasto-vibe://project/<id>` opens the Coding page with `?project=<id>`.
 
 Back and forward use the bracket keys with Command or Ctrl. Find uses Command or Ctrl plus F. View also includes reload, force reload, zoom and fullscreen.
 

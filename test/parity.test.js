@@ -51,6 +51,12 @@ test('theme payload tracks the effective OS appearance and preference', () => {
 test('all web views have deep links', () => {
   assert.deepEqual(Object.values(views), spec.workspace.views)
   for (const path of spec.workspace.views) assert.equal(deepLink('blasto-vibe://' + (path.slice(1) || 'home')), path)
+  const blastospec = JSON.parse(fs.readFileSync('spec/service.blastospec', 'utf8'))
+  assert.deepEqual(blastospec.views, spec.workspace.views)
+  for (const path of ['/ideas', '/worksheets', '/vcs', '/projects', '/shared', '/context']) {
+    assert.equal(spec.workspace.views.includes(path), false)
+    assert.equal(blastospec.views.includes(path), false)
+  }
 })
 
 test('callback data is bounded and unambiguous', () => {

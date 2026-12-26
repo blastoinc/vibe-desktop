@@ -32,29 +32,30 @@ test('clicking an OS notification routes validated links only', () => {
   }
   const send = link => notify(Notice, translator('es'), 'Activity', link, target => { route = target })
   assert.equal(send('https://example.org'), false)
-  assert.equal(send('blasto-vibe://worksheet/1'), true)
-  assert.equal(route, '/worksheets/1')
+  assert.equal(send('blasto-vibe://project/1'), true)
+  assert.equal(route, '/?project=1')
 })
 
 test('localized menu and tray share shortcuts and actions', () => {
   let template, context, opened = 0
   const Menu = { buildFromTemplate: value => value, setApplicationMenu: value => { template = value } }
-  const actions = { ideas: () => opened++, language: () => {}, open: () => {} }
+  const actions = { launcher: () => opened++, language: () => {}, open: () => {} }
   const state = { workspace: 'https://team.example', language: 'auto' }
   const t = translator('es')
   menu({ Menu, t, state, actions })
-  const ideas = template.flatMap(item => item.submenu).find(item => item.accelerator === 'CmdOrCtrl+Shift+I')
-  assert.equal(ideas.label, t('ideas'))
-  ideas.click()
+  const launcher = template.flatMap(item => item.submenu).find(item => item.accelerator === 'CmdOrCtrl+K')
+  assert.equal(launcher.label, t('launcher'))
+  launcher.click()
   class Tray extends EventEmitter {
     setToolTip() {}
     setContextMenu(value) { context = value }
   }
   const nativeImage = { createFromPath: () => ({ resize() {} }) }
   createTray({ Tray, nativeImage, Menu }, '', actions)(t, state, 'online')
-  context.find(item => item.label === t('ideas')).click()
+  context.find(item => item.label === t('launcher')).click()
   assert.match(context[0].label, /team\.example/)
   assert.equal(opened, 2)
+  assert.equal(template.flatMap(item => item.submenu || []).some(item => item.accelerator === 'CmdOrCtrl+Shift+I'), false)
 })
 
 test('updates skip recovery and require restart consent', async () => {

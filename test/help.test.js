@@ -31,7 +31,7 @@ test('Help menu labels, accelerators and destinations in both languages', () => 
 })
 
 test('only exact Help links reach the active workspace preload', () => {
-  const location = new URL('https://team.example:8443/projects/demo?tab=code#old')
+  const location = new URL('https://team.example:8443/?project=demo&tab=code#old')
   const ipcRenderer = new EventEmitter()
   const events = []
   let api
@@ -58,7 +58,7 @@ test('only exact Help links reach the active workspace preload', () => {
     assert.equal(sendHelp(undefined, route), false)
     assert.equal(sendHelp({ isLoadingMainFrame: () => true }, route), false)
     assert.equal(sendHelp(contents, route), true)
-    assert.equal(location.href, 'https://team.example:8443/projects/demo?tab=code#' + path)
+    assert.equal(location.href, 'https://team.example:8443/?project=demo&tab=code#' + path)
   }
   sendHelp(contents, helpRoutes.helpAssistant)
   assert.deepEqual(events, ['hashchange'])
