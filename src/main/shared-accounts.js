@@ -33,8 +33,14 @@ function text(value, max = 2048) {
   return typeof value === 'string' && value.length > 0 && value.length <= max ? value : null
 }
 
+/** Other Blasto apps save times as ISO text or as milliseconds. */
+function moment(value) {
+  const time = typeof value === 'string' ? Date.parse(value) : value
+  return Number.isFinite(time) && time > 0 ? time : null
+}
+
 function stamp(value) {
-  return Number.isFinite(value) && value > 0 ? value : Date.now()
+  return moment(value) || Date.now()
 }
 
 function accountId(baseUrl, emailOrSubject) {
@@ -92,7 +98,7 @@ function decrypt(key, value) {
 }
 
 function protectTokens(tokens, key, seal) {
-  const next = { expiresAt: Number.isFinite(tokens?.expiresAt) ? tokens.expiresAt : null }
+  const next = { expiresAt: moment(tokens?.expiresAt) }
   for (const name of TOKEN_KEYS) {
     const value = tokens?.[name]
     next[name] = value == null || value === '' ? null : seal(key, value)
@@ -109,6 +115,8 @@ function sanitizeAccount(raw, key, seal) {
   const coreUrl = raw?.coreUrl == null || raw.coreUrl === '' ? null : workspaceOrigin(raw.coreUrl) ||
     (typeof raw.coreUrl === 'string' && raw.coreUrl.startsWith('https://') ? raw.coreUrl.replace(/\/$/, '') : null)
   return {
+    // Keep the fields that only other Blasto apps know.
+    ...raw,
     id,
     baseUrl,
     coreUrl,
@@ -152,6 +160,9 @@ function createSharedAccounts(options = {}) {
   const file = options.file || sharedFile(env, options.platform, options.home)
   const dir = path.dirname(file)
   let cache = emptyStore()
+  // Accounts that another Blasto app saved in a way that Vibe cannot use. They go back unchanged.
+  let others = []
+  let otherActive = null
   let watcher
 
   function load() {
@@ -162,14 +173,24 @@ function createSharedAccounts(options = {}) {
     catch (error) {
       if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error
       cache = emptyStore()
+      others = []
+      otherActive = null
       return cache
     }
+    others = []
+    otherActive = null
     if (!raw || raw.schemaVersion !== SCHEMA || !Array.isArray(raw.accounts)) {
       cache = emptyStore()
       return cache
     }
-    const accounts = raw.accounts.map(item => sanitizeAccount(item, key, decrypt)).filter(Boolean)
+    const accounts = []
+    for (const item of raw.accounts) {
+      const account = sanitizeAccount(item, key, decrypt)
+      if (account) accounts.push(account)
+      else if (text(item?.id)) others.push(item)
+    }
     const active = accounts.some(item => item.id === raw.activeAccountId) ? raw.activeAccountId : null
+    otherActive = others.some(item => item.id === raw.activeAccountId) ? raw.activeAccountId : null
     cache = { schemaVersion: SCHEMA, activeAccountId: active, accounts }
     return cache
   }
@@ -179,7 +200,7 @@ function createSharedAccounts(options = {}) {
     const key = readKey(dir)
     const accounts = next.accounts.map(item => sanitizeAccount(item, key, encrypt)).filter(Boolean)
     const active = accounts.some(item => item.id === next.activeAccountId) ? next.activeAccountId : null
-    const payload = { schemaVersion: SCHEMA, activeAccountId: active, accounts }
+    const payload = { schemaVersion: SCHEMA, activeAccountId: active || otherActive, accounts: [...accounts, ...others] }
     atomicWrite(file, JSON.stringify(payload))
     cache = {
       schemaVersion: SCHEMA,
@@ -210,7 +231,7 @@ function createSharedAccounts(options = {}) {
   function withLock(mutate) {
     ensureDir(dir)
     const lock = file + '.lock'
-    for (let attempt = 0; attempt < 40; attempt++) {
+    for (let attempt = 0; attempt < 320; attempt++) {
       try {
         fs.writeFileSync(lock, String(process.pid), { flag: 'wx', mode: FILE_MODE })
         try {
@@ -220,7 +241,8 @@ function createSharedAccounts(options = {}) {
           try { fs.unlinkSync(lock) } catch {}
         }
       } catch (error) {
-        if (error.code !== 'EEXIST') throw error
+        // Windows reports EPERM while another app is removing the lock.
+        if (error.code !== 'EEXIST' && error.code !== 'EPERM') throw error
         try {
           const age = Date.now() - fs.statSync(lock).mtimeMs
           if (age > 5000) fs.unlinkSync(lock)
@@ -283,6 +305,8 @@ function createSharedAccounts(options = {}) {
 
   function clear() {
     return withLock(() => {
+      others = []
+      otherActive = null
       persist(emptyStore())
       return snapshot()
     })

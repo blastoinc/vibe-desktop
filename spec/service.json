@@ -42,7 +42,7 @@
       "fallback": "Sign in inside the window when Core does not redirect back to the desktop client or the browser cannot open",
       "windowRoutes": ["/authorize", "/api/auth/sso/*", "/logout"],
       "tokens": {"storage": "Electron safeStorage, or memory without OS encryption", "sentTo": "workspace origin only", "exposedToWeb": false, "refresh": "single use, shared by concurrent requests"},
-      "signOut": {"endpoint": "end_session_endpoint", "idTokenHint": true, "scope": "all Blasto apps"},
+      "signOut": {"endpoint": "end_session_endpoint", "idTokenHint": true, "withoutIdToken": "POST /revoke with the access token", "scope": "all Blasto apps"},
       "withoutCore": "Password, token, GitHub and Cloudflare sign-in are unchanged"
     },
     "login": {
@@ -53,8 +53,8 @@
       "retry": "Show Retry only after a connection or sign-in error",
       "qr": {
         "protocol": "blasto://qr-login?v=1",
-        "approve": "POST /api/auth/qr/create with mode approve, then poll GET /api/auth/qr/status with X-QR-Poll-Token",
-        "link": "POST /api/auth/qr/create with mode link from the signed-in account switcher",
+        "approve": "POST /api/auth/qr/create with mode approve, then poll GET /api/auth/qr/status with clientId and X-QR-Poll-Token",
+        "link": "POST /api/auth/qr/create with mode link from the signed-in account switcher. The code comes from the qrUri that Core returns",
         "payloadApprove": "blasto://qr-login?v=1&core=<encodedCoreUrl>&mode=approve&challenge=<challengeId>",
         "payloadLink": "blasto://qr-login?v=1&core=<encodedCoreUrl>&mode=link&code=<code>"
       },
@@ -74,6 +74,9 @@
       "directoryMode": "0700",
       "fileMode": "0600",
       "encryption": "AES-256-GCM with a shared 32-byte key in shared-accounts.key",
+      "lock": "shared-accounts.json.lock, stale after 5 seconds, held for every change",
+      "preserve": "Accounts and fields saved by other Blasto apps that this app cannot read",
+      "renewal": "Core accepts a refresh token once, so use the tokens that another Blasto app saved before ending a refused session",
       "restore": "On launch, window focus and shared file changes, restore activeAccountId or the most recently used account"
     }
   },

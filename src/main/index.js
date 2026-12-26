@@ -113,7 +113,7 @@ function showShell(next) {
 }
 
 function sessionFromAccount(account) {
-  if (!account?.tokens?.accessToken || !account.coreUrl || !account.tokens.idToken) return null
+  if (!account?.tokens?.accessToken || !account.coreUrl) return null
   return {
     workspace: account.baseUrl, issuer: account.coreUrl,
     clientId: account.clientId || state().ssoClientId,
@@ -124,6 +124,19 @@ function sessionFromAccount(account) {
     access: account.tokens.accessToken, refresh: account.tokens.refreshToken,
     idToken: account.tokens.idToken, expires: account.tokens.expiresAt || 0
   }
+}
+
+function newerTokens(active) {
+  try {
+    shared.load()
+    const account = shared.snapshot().accounts.find(item => item.baseUrl === active.workspace &&
+      item.coreUrl === active.issuer && (item.sub === active.sub || (!!active.email && item.email === active.email)))
+    if (!account) return null
+    const next = sessionFromAccount(account)
+    if (!next?.refresh || next.refresh === active.refresh || !(next.expires > active.expires)) return undefined
+    const { access, refresh, idToken, expires, clientId } = next
+    return { access, refresh, idToken, expires, clientId }
+  } catch { return undefined }
 }
 
 function persistAccount(session) {
@@ -466,7 +479,7 @@ function bridges() {
       return 'expired'
     }
     try {
-      const data = await qr.status(qrFlow.coreUrl, qrFlow.challengeId, qrFlow.pollToken)
+      const data = await qr.status(qrFlow.coreUrl, qrFlow.challengeId, qrFlow.pollToken, qrFlow.clientId)
       if (data.status === 'pending' || data.status === 'created') return 'pending'
       if (data.status === 'expired' || data.status === 'denied') {
         qrFlow = null
@@ -475,7 +488,13 @@ function bridges() {
       const session = approvedSession(data, {
         workspace: qrFlow.workspace, coreUrl: qrFlow.coreUrl, clientId: qrFlow.clientId
       })
-      if (!session) return 'pending'
+      if (!session) {
+        if (data.status !== 'approved') return 'pending'
+        // Core hands out the session once and sends no tokens to someone who may not use Vibe.
+        qrFlow = null
+        loginFailed = true
+        return t('ssoFailed')
+      }
       session.tokenUrl = qrFlow.core.tokenUrl
       session.logoutUrl = qrFlow.core.logoutUrl
       const workspace = qrFlow.workspace
@@ -557,6 +576,7 @@ function start() {
     origin: ssoOrigin, settings: state, language: () => language, theme: () => state().theme_preference,
     request: createRequest(electron.net),
     open: url => shell.openExternal(url), changed: refresh,
+    newer: newerTokens,
     vault: {
       read: () => vault.read(),
       save(value) {
