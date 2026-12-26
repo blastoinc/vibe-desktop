@@ -409,6 +409,8 @@ test('Core settings are optional, validated and scoped to one workspace', t => {
   store.save({ coreOrigin: issuer, ssoClientId: 'my-desktop' })
   store.connect(origin)
   assert.equal(store.get().coreOrigin, issuer)
+  assert.deepEqual(store.coreFor(origin), { coreOrigin: issuer, ssoClientId: 'my-desktop' })
+  assert.deepEqual(store.coreFor('https://other.example'), { coreOrigin: null, ssoClientId: clientId })
   store.connect('https://other.example')
   assert.equal(store.get().coreOrigin, null)
   assert.equal(store.get().ssoClientId, clientId)

@@ -460,10 +460,11 @@ function bridges() {
       return t('failed')
     }
     try {
-      const core = await discoverCore(target, createRequest(electron.net), state().coreOrigin)
+      const settings = store.coreFor(target)
+      const core = await discoverCore(target, createRequest(electron.net), settings.coreOrigin)
       if (!core) throw new Error('Core unavailable')
       const created = await qr.create(core.issuer, 'approve')
-      qrFlow = { ...created, workspace: target, clientId: state().ssoClientId, core }
+      qrFlow = { ...created, workspace: target, clientId: settings.ssoClientId, core }
       loginFailed = false
       return { svg: created.svg, expiresAt: created.expiresAt, payload: created.payload }
     } catch {

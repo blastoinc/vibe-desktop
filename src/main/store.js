@@ -65,6 +65,10 @@ function createStore(file) {
       if (origin) save({ lastBlastoUrl: origin })
       return origin
     },
+    /** Core settings for a workspace. Another workspace never inherits custom ones. */
+    coreFor: origin => state.configured && origin !== state.workspace
+      ? { coreOrigin: null, ssoClientId: CLIENT_ID }
+      : { coreOrigin: state.coreOrigin, ssoClientId: state.ssoClientId },
     connect(origin) {
       if (!workspace(origin)) throw new TypeError('Invalid origin')
       const other = state.configured && origin !== state.workspace && { projects: [], coreOrigin: null, ssoClientId: null }
