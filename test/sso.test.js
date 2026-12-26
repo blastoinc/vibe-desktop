@@ -490,3 +490,29 @@ test('a renewal that finishes after an account switch keeps its tokens and does 
   assert.deepEqual(kept, [['old-refresh', 'owner', 'old-refresh-access', 'old-refresh-next']])
   assert.equal(sso.snapshot().sub, 'other')
 })
+
+test('returning to an account whose renewal is still running does not spend its token twice', async () => {
+  let release
+  const held = new Promise(resolve => { release = resolve })
+  const spent = []
+  const core = servers({ [issuer + '/token']: async (_, { refresh_token: value }) => {
+    spent.push(value)
+    if (value === 'old-refresh') await held
+    return { status: 200, data: {
+      access_token: value + '-access', refresh_token: value + '-next', token_type: 'Bearer', expires_in: 300,
+      id_token: idToken({ iss: issuer, aud: clientId, azp: clientId, sub: value === 'old-refresh' ? 'owner' : 'other', exp: Date.now() / 1000 + 300 })
+    } }
+  } })
+  const kept = []
+  const { sso } = manager(core, { session: saved({ expires: 0 }), hooks: { keep: (...args) => kept.push(args) } })
+  const first = sso.token()
+  assert.equal(sso.adopt(saved({ sub: 'other', refresh: 'other-refresh', expires: 0 })), true)
+  assert.equal(await sso.token(), 'other-refresh-access')
+  assert.equal(sso.adopt(saved({ expires: 0 })), true)
+  const second = sso.token()
+  release()
+  assert.deepEqual(await Promise.all([first, second]), ['old-refresh-access', 'old-refresh-access'])
+  assert.deepEqual(spent, ['old-refresh', 'other-refresh'])
+  assert.deepEqual(kept, [])
+  assert.equal(sso.session().refresh, 'old-refresh-next')
+})
