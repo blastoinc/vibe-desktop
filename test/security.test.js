@@ -17,7 +17,7 @@ test('sandboxed web preferences and exact origins', () => {
     assert.equal(trusted(value, origin, local), false)
   }
   assert.ok(trusted(local, origin, local))
-  assert.ok(trusted(origin + '/ideas', origin, local))
+  assert.ok(trusted(origin + '/settings', origin, local))
 })
 
 test('external protocol allowlist and guarded navigation', () => {
@@ -37,23 +37,26 @@ test('external protocol allowlist and guarded navigation', () => {
   contents.emit('will-navigate', event, 'https://elsewhere.example')
   contents.emit('will-redirect', event, 'https://elsewhere.example')
   assert.equal(prevented, 2)
-  for (const url of ['file:///secret', origin, 'blasto-vibe://ideas']) {
+  for (const url of ['file:///secret', origin, 'blasto-vibe://settings']) {
     assert.deepEqual(contents.popup({ url }), { action: 'deny' })
   }
   assert.deepEqual(opened, ['https://elsewhere.example/'])
   assert.deepEqual(loaded, [origin])
-  assert.deepEqual(links, ['blasto-vibe://ideas'])
+  assert.deepEqual(links, ['blasto-vibe://settings'])
 })
 
 test('links map to bounded routes and encode Pulse input as data', () => {
   for (const [value, route] of Object.entries({
-    'project/a-1': '/projects/a-1', 'worksheet/a_b': '/worksheets/a_b', ideas: '/ideas', settings: '/settings',
-    'handoff?title=A%26B&summary=two%20words&url=bad': '/ideas?title=A%26B&summary=two+words'
+    'project/a-1': '/?project=a-1', settings: '/settings', home: '/',
+    'handoff?title=A%26B&summary=two%20words&url=bad': '/?title=A%26B&summary=two+words'
   })) assert.equal(deepLink('blasto-vibe://' + value), route)
-  for (const value of ['project/../a', 'worksheet/%2f', 'settings/abc', 'ideas?x', 'handoff', 'project/', 'user@ideas', 'handoff?title=' + 'x'.repeat(201)]) {
+  for (const value of ['project/../a', 'worksheet/a_b', 'worksheet/%2f', 'settings/abc', 'ideas', 'ideas?x',
+    'projects', 'worksheets', 'vcs', 'shared', 'context', 'handoff', 'project/', 'user@settings',
+    'handoff?title=' + 'x'.repeat(201)]) {
     assert.equal(deepLink('blasto-vibe://' + value), null)
   }
   assert.equal(resource('project', 'x'.repeat(129)), null)
+  assert.equal(resource('worksheet', 'a_b'), null)
   assert.equal(deepLink('https://ideas'), null)
 })
 
@@ -61,8 +64,8 @@ test('single instance events route macOS and argv links', () => {
   const app = new EventEmitter(), received = []
   let focus = 0
   register(app, link => received.push(link), () => focus++)
-  app.emit('open-url', { preventDefault() {} }, 'blasto-vibe://ideas')
+  app.emit('open-url', { preventDefault() {} }, 'blasto-vibe://home')
   app.emit('second-instance', {}, ['app', '--flag', 'blasto-vibe://settings'])
   assert.equal(focus, 1)
-  assert.deepEqual(received, ['blasto-vibe://ideas', 'blasto-vibe://settings'])
+  assert.deepEqual(received, ['blasto-vibe://home', 'blasto-vibe://settings'])
 })

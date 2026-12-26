@@ -2,7 +2,7 @@
   "name": "vibe-desktop",
   "productName": "Blasto Vibe Desktop",
   "version": "1.0.0",
-  "description": "Desktop workspace for Blasto Vibe projects, ideas and worksheets",
+  "description": "Desktop workspace for Blasto Vibe",
   "author": "Blasto Inc <support@blasto.dev>",
   "homepage": "https://vibe.blasto.dev",
   "repository": "github:blastoinc/vibe-desktop",

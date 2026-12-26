@@ -40,7 +40,6 @@ function render(data) {
   document.querySelectorAll('[data-text]').forEach(node => { node.textContent = messages[node.dataset.text] })
   element('language').setAttribute('aria-label', messages.language)
   themeGroup.setAttribute('aria-label', messages.theme)
-  element('kind').setAttribute('aria-label', messages.identifier)
   element('language').value = data.preference
   appearance(data.theme_preference || data.theme)
   element('title').textContent = messages[data.mode]
@@ -79,7 +78,7 @@ element('check').onclick = () => probe(false)
 element('reset').onclick = () => api.reset()
 element('jump').onsubmit = async event => {
   event.preventDefault()
-  if (!await api.launch(element('kind').value, element('identifier').value.trim())) note(messages.badId, 'danger')
+  if (!await api.launch('project', element('identifier').value.trim())) note(messages.badId, 'danger')
 }
 element('language').onchange = async event => render(await api.preference('language', event.target.value))
 themeGroup.onclick = async event => {

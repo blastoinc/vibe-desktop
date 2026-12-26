@@ -9,21 +9,20 @@ The first launch suggests https://vibe.blasto.dev. For a self-hosted workspace, 
 | Action | macOS | Windows and Linux |
 | --- | --- | --- |
 | Quick launcher | ⌘ K | Ctrl K |
-| Idea Generator | ⌘ Shift I | Ctrl Shift I |
 | Documentation | F1 | F1 |
 | Help Assistant | ⌘ Shift H | Ctrl Shift H |
 | Desktop workspace settings | ⌘ , | Ctrl , |
 | Quit | ⌘ Q | Ctrl Q |
 
-Use the launcher to enter a project or worksheet ID, reopen a recent project, or select a recent workspace and connect. Switching servers clears recent project IDs. Closing the window keeps the app in the tray. Use Quit to stop it. Change appearance among System, Light and Dark in desktop settings, the View menu or the tray, and language in settings or the tray. System follows the OS. Light uses the Warm Light palette and Dark uses Focused Dark.
+Use the launcher to enter a project ID, reopen a recent project, or select a recent workspace and connect. Switching servers clears recent project IDs. Closing the window keeps the app in the tray. Use Quit to stop it. Change appearance among System, Light and Dark in desktop settings, the View menu or the tray, and language in settings or the tray. System follows the OS. Light uses the Warm Light palette and Dark uses Focused Dark.
 
 ## Integrations
 
 The Help menu opens the documentation frozen with your Blasto Vibe release or the Help Assistant powered by Blasto Core. Both open inside the workspace. You can also use `blasto-vibe://help/docs` and `blasto-vibe://help/assistant`.
 
-The OS dispatches `blasto-vibe://project/demo`, `blasto-vibe://worksheet/demo`, `blasto-vibe://ideas` and `blasto-vibe://settings` to the active workspace. The settings link opens the web settings page. IDs accept 1–128 ASCII letters, digits, underscores or hyphens.
+The OS dispatches `blasto-vibe://project/demo`, `blasto-vibe://home` and `blasto-vibe://settings` to the active workspace. A project link opens the Coding page with that project ID. The settings link opens the web settings page. IDs accept 1–128 ASCII letters, digits, underscores or hyphens.
 
-Blasto Pulse Desktop can send `blasto-vibe://handoff?title=Review&summary=Plan%20next%20steps`. The desktop opens the workspace’s `/ideas` page with encoded title and summary parameters. The server controls prefill behavior. Keep secrets out of links because URLs can appear in logs.
+Blasto Pulse Desktop can send `blasto-vibe://handoff?title=Review&summary=Plan%20next%20steps`. The desktop opens the Coding page with encoded title and summary parameters. The server controls prefill behavior. Keep secrets out of links because URLs can appear in logs.
 
 Only the configured top-level workspace can invoke the native methods on `window.blastoDesktop`.
 

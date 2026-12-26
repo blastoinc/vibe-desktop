@@ -8,7 +8,7 @@ function createTray({ Tray, Menu, nativeImage }, path, actions) {
     tray.setToolTip(t('appName') + ' · ' + label)
     const item = name => ({ label: t(name), click: actions[name] })
     tray.setContextMenu(Menu.buildFromTemplate([
-      { label, enabled: false }, item('open'), item('launcher'), item('ideas'), item('settings'),
+      { label, enabled: false }, item('open'), item('launcher'), item('settings'),
       languageMenu(t, state, actions.language), themeMenu(t, state, actions.theme),
       { type: 'separator' }, item('quit')
     ]))

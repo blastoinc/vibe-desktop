@@ -20,7 +20,7 @@ function menu({ Menu, t, state, actions, sso = false, multiple = false }) {
   const quit = item('quit', 'CmdOrCtrl+Q')
   const template = [
     group('file', [item('launcher', multiple ? undefined : 'CmdOrCtrl+K'),
-      ...multiple ? [item('switcher_shortcut_hint', 'CmdOrCtrl+K')] : [], item('ideas', 'CmdOrCtrl+Shift+I'),
+      ...multiple ? [item('switcher_shortcut_hint', 'CmdOrCtrl+K')] : [],
       item('settings', 'CmdOrCtrl+,'),
       ...sso ? [item('ssoSignIn'), item('ssoSignOut')] : [], role('close'), ...mac ? [] : [quit]]),
     group('edit', ['undo', 'redo', 'cut', 'copy', 'paste', 'pasteAndMatchStyle', 'selectAll'].map(name => role(name))),
