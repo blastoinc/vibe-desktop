@@ -95,7 +95,7 @@ test('v5 contract, builder targets, provider, protocol and CI', () => {
   assert.equal(config.productName, 'Blasto Vibe Desktop')
   assert.deepEqual(config.protocols[0].schemes, ['blasto-vibe'])
   assert.equal(config.mac.hardenedRuntime, true)
-  assert.deepEqual(config.publish, { provider: 'github', owner: 'blastoinc', repo: 'vibe-desktop', releaseType: 'draft' })
+  assert.deepEqual(config.publish, { provider: 'generic', url: spec.updates.url })
   for (const [platform, targets] of Object.entries({ mac: ['dmg', 'zip'], win: ['nsis'], linux: ['AppImage', 'deb'] })) {
     assert.deepEqual(config[platform].target.map(item => item.target), targets)
     for (const item of config[platform].target) assert.deepEqual(item.arch, platform === 'mac' ? ['arm64', 'x64'] : ['x64'])

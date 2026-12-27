@@ -92,12 +92,12 @@
     "invariant": "Change only the active workspace fragment or load the configured workspace root with that fragment. Keep recovery local."
   },
   "updates": {
-    "provider": "github",
-    "owner": "blastoinc",
-    "repo": "vibe-desktop",
+    "provider": "generic",
+    "url": "https://downloads.blasto.dev/vibe-desktop",
     "invariant": "Stable packaged releases only. Require explicit restart approval. Disable in recovery."
   },
   "distribution": {
+    "downloads": {"address": "https://downloads.blasto.dev/vibe-desktop/", "source": "published GitHub Release, signature and checksums verified", "versions": "v<version>/ is immutable", "latest": ["latest/Blasto-Vibe-Desktop-mac-arm64.dmg", "latest/Blasto-Vibe-Desktop-mac-x64.dmg", "latest/Blasto-Vibe-Desktop-windows-x64.exe", "latest/Blasto-Vibe-Desktop-linux-x64.AppImage", "latest/Blasto-Vibe-Desktop-linux-x64.deb"], "rule": "blasto.dev links to the names under latest/. Never rename them."},
     "entry": "dist-app/main.js",
     "contents": ["dist-app/**/*", "assets/*.png", "assets/repo-icons/*.svg", "LICENSE", "package.json"],
     "invariant": "Customer packages contain only compiled, minified output. Never ship source, source maps, tests, specs, scripts or node_modules."
