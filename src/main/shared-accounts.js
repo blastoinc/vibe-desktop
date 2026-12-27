@@ -54,6 +54,21 @@ function ensureDir(dir) {
   try { fs.chmodSync(dir, DIR_MODE) } catch {}
 }
 
+function pause(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+}
+
+/** Reads the key file. Another Blasto app that starts for the first time may have created it but not filled it yet. */
+function finishedKey(file) {
+  const until = Math.min(Date.now(), fs.statSync(file).mtimeMs) + 5000
+  let key = fs.readFileSync(file)
+  while (key.length < 32 && Date.now() < until) {
+    pause(20)
+    key = fs.readFileSync(file)
+  }
+  return key
+}
+
 function readKey(dir) {
   const file = path.join(dir, 'shared-accounts.key')
   try {
@@ -68,7 +83,7 @@ function readKey(dir) {
     return key
   } catch (error) {
     if (error.code !== 'EEXIST') throw error
-    const existing = fs.readFileSync(file)
+    const existing = finishedKey(file)
     if (existing.length !== 32) throw new Error('Invalid shared accounts key')
     return existing
   }
@@ -224,10 +239,6 @@ function createSharedAccounts(options = {}) {
       [...data.accounts].sort((a, b) => b.lastUsedAt - a.lastUsedAt)[0] || null
   }
 
-  function pause(ms) {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
-  }
-
   function withLock(mutate) {
     ensureDir(dir)
     const lock = file + '.lock'
@@ -274,6 +285,22 @@ function createSharedAccounts(options = {}) {
     next.id = id
     const accounts = [next, ...data.accounts.filter(item => item.id !== id && item.id !== current?.id)]
     return persist({ schemaVersion: SCHEMA, activeAccountId: makeActive ? id : data.activeAccountId, accounts })
+  }
+
+  /** Saves tokens renewed for an account that is no longer open. Skips one that was removed or already has other tokens. */
+  function renew(spent, session) {
+    return withLock(() => {
+      const data = snapshot()
+      const account = data.accounts.find(item => spent && item.tokens.refreshToken === spent)
+      if (!account) return null
+      Object.assign(account.tokens, {
+        accessToken: session.access, refreshToken: session.refresh, expiresAt: session.expires,
+        ...(session.idToken && { idToken: session.idToken })
+      })
+      account.clientId = session.clientId
+      persist(data)
+      return account
+    })
   }
 
   function setActive(id) {
@@ -326,7 +353,7 @@ function createSharedAccounts(options = {}) {
 
   load()
   return {
-    file, dir, load, snapshot, active, upsert, setActive, remove, clear, watch,
+    file, dir, load, snapshot, active, upsert, renew, setActive, remove, clear, watch,
     exists() {
       try { fs.accessSync(file); return true } catch { return false }
     },

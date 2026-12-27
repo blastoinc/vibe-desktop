@@ -120,17 +120,23 @@ function usable(session) {
 // origin returns null while the app must not use the workspace.
 // newer returns tokens that another Blasto app saved for this session after the current ones, undefined while there are
 // none, and null once the account is gone.
+// keep saves tokens that Core renewed for a session after the person switched away from it.
 function ssoManager({
   origin, settings, language, theme = () => 'system', request, open, vault, changed, done, ended = () => {},
-  newer = () => null, patience = 4000
+  newer = () => null, keep = () => {}, patience = 4000
 }) {
-  let found, flow, refreshing
+  let found, flow
   let session = vault.read()
   if (!usable(session)) session = null
 
   const known = () => found && found.origin === origin() ? found : null
   // A workspace that stopped using Core must see its own sign-in, not a Core token.
   const current = () => session && session.workspace === origin() && known()?.core !== null ? session : null
+
+  // Core accepts each refresh token once, so its renewal is shared even when the person leaves the account and returns.
+  const renewals = new Map()
+  const grantOf = value => value.refresh || value
+  const isOpen = value => !!session && grantOf(session) === grantOf(value)
 
   /** Saves a session. A renewal is marked, and an ended session is passed along so that only its account changes. */
   function save(next, renewed = false) {
@@ -229,7 +235,10 @@ function ssoManager({
   function takeNewer(active) {
     const tokens = newer(active)
     if (!tokens) return null
-    save({ ...active, ...tokens }, true)
+    const next = { ...active, ...tokens }
+    // A renewal that is already running continues with these tokens, so callers must keep sharing it.
+    if (renewals.has(grantOf(active))) renewals.set(grantOf(next), renewals.get(grantOf(active)))
+    save(next, true)
     return session
   }
 
@@ -238,7 +247,7 @@ function ssoManager({
    * tokens, so wait for them before treating the session as ended.
    */
   async function awaitNewer(active) {
-    for (let left = patience; session === active; left -= 200) {
+    for (let left = patience; isOpen(active); left -= 200) {
       const renewed = takeNewer(active)
       if (renewed) return renewed
       if (left <= 0 || newer(active) === null) return null
@@ -255,15 +264,19 @@ function ssoManager({
       if (!active.refresh) throw Object.assign(new Error('No refresh token'), { refused: true })
       next = await exchange(request, active, { grant_type: 'refresh_token', refresh_token: active.refresh })
     } catch (error) {
-      if (session !== active) return null
+      if (!isOpen(active)) return null
       const renewed = error.refused && await awaitNewer(active)
       if (renewed) return Date.now() < renewed.expires ? renewed.access : refresh(renewed)
-      if (session !== active) return null
+      if (!isOpen(active)) return null
       // Core ended the session, for example because the person signed out in another Blasto app.
       if (error.refused) save(null)
       return !error.refused && Date.now() < active.expires ? active.access : null
     }
-    if (session !== active) return null
+    if (!isOpen(active)) {
+      // Core has already replaced the old tokens, so the account that was open keeps the new ones.
+      keep(next, active.refresh)
+      return null
+    }
     save(next, true)
     return next.access
   }
@@ -273,8 +286,15 @@ function ssoManager({
     if (!active) return null
     if (Date.now() < active.expires - 30000) return active.access
     // Core accepts each refresh token once, so requests share one renewal.
-    refreshing ??= refresh(active).finally(() => { refreshing = null })
-    return refreshing
+    const key = grantOf(active)
+    if (!renewals.has(key)) {
+      const renewal = {}
+      renewals.set(key, renewal)
+      renewal.promise = refresh(active).finally(() => {
+        for (const [name, running] of renewals) if (running === renewal) renewals.delete(name)
+      })
+    }
+    return renewals.get(key).promise
   }
 
   /** Ends the Core session for every Blasto app. False means that Core did not confirm it. */
