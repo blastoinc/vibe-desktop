@@ -1,7 +1,8 @@
 const { openOrigin } = require('./switcher')
 const { parseAuthCallback } = require('./auth')
 const helpRoutes = Object.freeze({ documentation: '/#help/docs', helpAssistant: '/#help/assistant' })
-const views = { home: '/', webSettings: '/settings' }
+// Vibe opens /vibe/ itself after sign-in and setup, but drops the query of /.
+const views = { home: '/', webSettings: '/vibe/settings.html' }
 
 function sendHelp(contents, route) {
   if (!Object.values(helpRoutes).includes(route) || !contents || contents.isLoadingMainFrame()) return false
@@ -12,7 +13,7 @@ function sendHelp(contents, route) {
 function resource(kind, id) {
   if (kind !== 'project' || typeof id !== 'string' ||
       !/^[A-Za-z0-9_-]{1,128}$/.test(id)) return null
-  return '/?project=' + encodeURIComponent(id)
+  return '/vibe/?project=' + encodeURIComponent(id)
 }
 
 function deepLink(value) {
@@ -26,12 +27,11 @@ function deepLink(value) {
     const params = new URLSearchParams(query)
     const title = params.get('title')?.trim()
     const summary = params.get('summary')?.trim() || ''
-    if (!title || title.length > 200 || summary.length > 2000) return null
-    return '/?' + new URLSearchParams({ title, summary })
+    // The web client reads neither value, so keep them out of the address.
+    return !title || title.length > 200 || summary.length > 2000 ? null : views.home
   }
   if (query) return null
-  const path = kind === 'home' ? '/' : '/' + kind
-  if (Object.values(views).includes(path)) return id ? null : path
+  if (kind === 'home' || kind === 'settings') return id ? null : kind === 'home' ? views.home : views.webSettings
   return resource(kind, id)
 }
 

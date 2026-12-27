@@ -87,11 +87,11 @@ async function requestSwitcher(origin, request, signal) {
 
 // One active workspace session. Session boundaries invalidate outstanding requests and probes.
 function entitlements(request, changed, now = Date.now) {
-  let controller, minimum = -1
+  let controller, signalled = null
   let scope, payload, epoch = 0, last = -Infinity, suspended = false, pending
   function reset(next = null, blocked = false) {
     controller?.abort()
-    minimum = -1
+    signalled = null
     epoch++
     scope = next
     suspended = blocked
@@ -109,11 +109,7 @@ function entitlements(request, changed, now = Date.now) {
     pending = requestSwitcher(origin, request, controller.signal).then(result => {
       if (ticket !== epoch) return
       if (result.suspended) return reset(origin, true)
-      if (result.payload?.revision < minimum) return
-      if (result.payload) {
-        minimum = result.payload.revision
-        suspended = false
-      }
+      if (result.payload) suspended = false
       payload = result.payload
       changed()
     }).catch(() => {}).finally(() => {
@@ -124,9 +120,10 @@ function entitlements(request, changed, now = Date.now) {
   return {
     reset, refresh,
     revisionChanged(value) {
-      if (!scope || value <= minimum) return
+      // The revision is a hash of the app list, so any other value means that the list changed.
+      if (!scope || value === signalled || value === payload?.revision) return
       reset(scope, suspended)
-      if (Number.isSafeInteger(value)) minimum = value
+      if (Number.isSafeInteger(value)) signalled = value
       return refresh(scope)
     },
     suspended: () => suspended,

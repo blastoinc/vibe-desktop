@@ -17,7 +17,7 @@ test('sandboxed web preferences and exact origins', () => {
     assert.equal(trusted(value, origin, local), false)
   }
   assert.ok(trusted(local, origin, local))
-  assert.ok(trusted(origin + '/settings', origin, local))
+  assert.ok(trusted(origin + '/vibe/settings.html', origin, local))
   assert.equal(normalizeBlastoUrl('team.example'), origin)
   assert.equal(workspaceOrigin('http://127.0.0.1:9'), 'http://127.0.0.1:9')
 })
@@ -57,12 +57,12 @@ test('external protocol allowlist and guarded navigation', () => {
   assert.deepEqual(links, ['blasto-vibe://settings'])
 })
 
-test('links map to bounded routes and encode Pulse input as data', () => {
+test('links map to bounded routes and keep Pulse input out of the address', () => {
   for (const [value, route] of Object.entries({
-    'project/a-1': '/?project=a-1', settings: '/settings', home: '/',
-    'handoff?title=A%26B&summary=two%20words&url=bad': '/?title=A%26B&summary=two+words'
+    'project/a-1': '/vibe/?project=a-1', settings: '/vibe/settings.html', home: '/',
+    'handoff?title=A%26B&summary=two%20words&url=bad': '/'
   })) assert.equal(deepLink('blasto-vibe://' + value), route)
-  for (const value of ['project/../a', 'worksheet/a_b', 'worksheet/%2f', 'settings/abc', 'ideas', 'ideas?x',
+  for (const value of ['project/../a', 'worksheet/a_b', 'worksheet/%2f', 'settings/abc', 'home/abc', 'webSettings', 'vibe', 'constructor', 'ideas', 'ideas?x',
     'projects', 'worksheets', 'vcs', 'shared', 'context', 'handoff', 'project/', 'user@settings',
     'handoff?title=' + 'x'.repeat(201)]) {
     assert.equal(deepLink('blasto-vibe://' + value), null)

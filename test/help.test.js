@@ -31,7 +31,7 @@ test('Help menu labels, accelerators and destinations in both languages', () => 
 })
 
 test('only exact Help links reach the active workspace preload', () => {
-  const location = new URL('https://team.example:8443/?project=demo&tab=code#old')
+  const location = new URL('https://team.example:8443/vibe/?project=demo&tab=code#old')
   const ipcRenderer = new EventEmitter()
   const events = []
   let api
@@ -58,7 +58,7 @@ test('only exact Help links reach the active workspace preload', () => {
     assert.equal(sendHelp(undefined, route), false)
     assert.equal(sendHelp({ isLoadingMainFrame: () => true }, route), false)
     assert.equal(sendHelp(contents, route), true)
-    assert.equal(location.href, 'https://team.example:8443/?project=demo&tab=code#' + path)
+    assert.equal(location.href, 'https://team.example:8443/vibe/?project=demo&tab=code#' + path)
   }
   sendHelp(contents, helpRoutes.helpAssistant)
   assert.deepEqual(events, ['hashchange'])
@@ -68,6 +68,23 @@ test('only exact Help links reach the active workspace preload', () => {
   assert.equal(sendHelp(contents, '/#help/other'), false)
   ipcRenderer.emit('open-help', {}, '#help/other')
   assert.equal(location.hash, '#help/assistant')
+})
+
+test('a language change reaches the web client without changing its page language', () => {
+  const ipcRenderer = new EventEmitter()
+  const stored = {}, events = []
+  const document = { documentElement: { lang: 'en', dataset: {} } }
+  runInNewContext(readFileSync('src/preload/index.js', 'utf8'), {
+    require: () => ({ contextBridge: { exposeInMainWorld() {} }, ipcRenderer }), process: { isMainFrame: true },
+    location: new URL('https://team.example/vibe/'), document,
+    localStorage: { getItem: key => stored[key] ?? null, setItem(key, value) { stored[key] = value } },
+    CustomEvent: class { constructor(type, { detail }) { Object.assign(this, { type, detail }) } },
+    window: { dispatchEvent: event => events.push([event.type, event.detail]) }
+  })
+  ipcRenderer.emit('locale', {}, 'es')
+  assert.equal(stored['vibe.preferred_language'], 'es')
+  assert.equal(document.documentElement.lang, 'en')
+  assert.deepEqual(events, [['blasto:locale-change', 'es']])
 })
 
 test('desktop Help has no external documentation links', () => {

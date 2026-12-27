@@ -15,7 +15,7 @@ const { updates } = require('./updater')
 const { catalogs, translator, dateTime } = require('../shared/i18n')
 
 const { systemLanguage, acceptLanguage, syncHeaders, themePayload } = require('./sync')
-const { applyNative, canvas, preference, profileTheme } = require('../shared/theme')
+const { applyNative, canvas, preference, themeCookie, cookieTheme, profileTheme } = require('../shared/theme')
 const { authentication, parseAuthCallback } = require('./auth')
 const { loginPath, createRequest, discoverCore, ssoManager } = require('./sso')
 const { createQrLogin, approvedSession } = require('./qr-login')
@@ -76,6 +76,17 @@ function paint() {
   const color = canvas(nativeTheme.shouldUseDarkColors)
   if (win && !win.isDestroyed()) win.setBackgroundColor(color)
   return color
+}
+
+function setTheme(value) {
+  store.save({ theme: value, theme_preference: value })
+  refresh()
+}
+
+/** Gives the web client this choice, so the next page starts with it and its theme control agrees. */
+function shareTheme() {
+  const source = ssoOrigin()
+  if (source) client.cookies.set(themeCookie(source, state().theme_preference)).catch(() => {})
 }
 
 async function workspaceTheme(value) {
@@ -203,6 +214,7 @@ function visit(route) {
   }
   const revision = ++generation
   mode = 'remote'
+  shareTheme()
   refresh()
   contents.focus()
   contents.loadURL(origin() + route).then(() => {
@@ -337,8 +349,8 @@ const actions = {
     refresh()
   },
   theme: value => {
-    store.save({ theme: value, theme_preference: value })
-    refresh()
+    setTheme(value)
+    shareTheme()
     workspaceTheme(preference(value)).catch(() => {})
   }
 }
@@ -377,8 +389,8 @@ function bridges() {
   handle('state', true, model)
   handle('preference', true, async (key, value) => {
     if ((key === 'theme' || key === 'theme_preference') && ['system', 'light', 'dark'].includes(value)) {
-      store.save({ theme: value, theme_preference: value })
-      refresh()
+      setTheme(value)
+      shareTheme()
       const remote = await workspaceTheme(value)
       return { ...model(), synced: remote === null ? undefined : remote === value }
     }
@@ -675,8 +687,8 @@ function start() {
       switcher.refresh()
       workspaceTheme().then(remote => {
         if (remote && remote !== state().theme_preference) {
-          store.save({ theme: remote, theme_preference: remote })
-          refresh()
+          setTheme(remote)
+          shareTheme()
         }
       }).catch(() => {})
     }
@@ -711,6 +723,10 @@ function start() {
     return false
   }, sso.allows)
   bridges()
+  client.cookies.on('changed', (_, cookie, cause, removed) => {
+    const value = removed ? null : cookieTheme(cookie, ssoOrigin())
+    if (value && value !== state().theme_preference) setTheme(value)
+  })
   tray = createTray(electron, paths.asset('tray-icon.png'), actions)
   const { autoUpdater } = require('electron-updater')
   autoUpdater.on('before-quit-for-update', () => { quitting = true })

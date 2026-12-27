@@ -7,13 +7,13 @@
     "default": "system",
     "light": "Warm Light",
     "dark": "Focused Dark",
-    "canvas": { "light": "#FAF9F5", "dark": "#18191B" },
-    "accent": { "light": "#D9481C", "dark": "#F29A75" }
+    "canvas": { "light": "#FAF8F5", "dark": "#1A1B1E" },
+    "accent": { "light": "#C96442", "dark": "#F29A75" }
   },
-  "views": ["/", "/settings"],
+  "views": ["/", "/vibe/settings.html"],
   "navigate": [
     { "key": "1", "link": "home", "route": "/", "label": "Coding" },
-    { "key": "2", "link": "settings", "route": "/settings", "label": "Workspace settings" }
+    { "key": "2", "link": "settings", "route": "/vibe/settings.html", "label": "Workspace settings" }
   ],
   "deepLinks": ["open?origin=...", "project/<id>", "home", "settings", "handoff?title=...&summary=...", "help/docs", "help/assistant"],
   "requests": ["GET /api/profile/theme", "PUT /api/profile/theme", "POST /api/auth/qr/create", "GET /api/auth/qr/status", "POST /api/auth/login"],
@@ -22,10 +22,12 @@
     "Keep theme as an additive alias of theme_preference. Default to system and follow the OS appearance.",
     "Expose System, Light and Dark in desktop settings, the View menu and the tray.",
     "Send the Core access token only to the workspace origin. Sync theme_preference through the workspace profile when a session is available. Keep local appearance when Core is absent or the profile request fails.",
-    "Use the Warm Light and Focused Dark tokens on the shell, Cross-App Switcher, find panel, sign-in callback and window chrome.",
+    "Use the Warm Light and Focused Dark tokens of the Vibe web client on the shell, Cross-App Switcher, find panel, sign-in callback and window chrome. Bundle Geist for text and Outfit for headings.",
+    "Share the theme choice with the web client through its blasto_theme_preference cookie: write it before the workspace opens and on every change, and save a choice made on the web.",
+    "Pass the desktop language to the web client through vibe.preferred_language and blasto:locale-change. Never change the lang of the workspace page.",
     "Let the main frame of the workspace write plain text to the clipboard, so its copy buttons work. Refuse clipboard reads, other origins and subframes.",
     "Keep the shell to a title, one short status line and its controls. Do not add explanatory paragraphs.",
-    "Show a signed-out card with the Blasto Vibe logo, one Blasto URL field and Sign in with Blasto Core. Remember the last URL. Never prefill a hosted Blasto default. Tuck check connection, connect, username and password sign-in, and recent workspaces under More options. Show Retry only after a connection or sign-in error.",
+    "Show a signed-out card, styled like the sign-in card of the web client, with the Blasto Vibe logo, one Blasto URL field and Sign in with Blasto Core. Remember the last URL. Never prefill a hosted Blasto default. Tuck check connection, connect, username and password sign-in, and recent workspaces under More options. Show Retry only after a connection or sign-in error.",
     "Offer Sign in with QR code on the signed-out card. Create an approve challenge at POST /api/auth/qr/create, show blasto://qr-login?v=1 with the encoded Core URL, poll GET /api/auth/qr/status with the vibe-desktop clientId and X-QR-Poll-Token, using the coreOrigin and ssoClientId settings only for the workspace they were set for, and on approved save the account to shared-accounts.json.",
     "Share signed-in accounts through the OS Blasto shared-accounts.json store. Restore the active account on launch, focus and file changes. Offer a top-right account switcher with link a mobile device by QR code, add account, sign out and sign out of all accounts. Read the link code from the qrUri that Core returns.",
     "Hold a lock file for every change to shared-accounts.json and keep accounts and fields that Vibe cannot read. When another Blasto app renews the shared login first, use its tokens instead of signing out. A renewal never undoes an account switch made in another app. When the person switches accounts during a renewal, save the new tokens to the account they left without opening it. Opening that account again joins the renewal that is still running. Wait up to 5 seconds for a key file that another app is still writing.",
@@ -33,15 +35,15 @@
     "Keep username and password fields on a semantic form with autocomplete username and current-password. Open the entered self-hosted Core URL in the system browser for Sign in with Blasto Core.",
     "Navigate opens only the Coding page and workspace settings. Number the remaining items in order: Coding is 1 and workspace settings is 2.",
     "Accept blasto-vibe:// links for home, settings, project, handoff, help/docs and help/assistant. Reject ideas, worksheets, vcs, projects, shared, context and worksheet links.",
-    "Open project links and the launcher on the Coding page with ?project=<id>. Remember recent projects from that query. The launcher accepts a project ID only.",
-    "Open Pulse handoff on the Coding page with encoded title and summary parameters.",
+    "Open project links and the launcher at /vibe/?project=<id>. The account page at / drops its query. Remember recent projects from that query. The launcher accepts a project ID only.",
+    "Accept Pulse handoff links with a title and summary and open the Coding page. The web client reads neither value, so do not put them in the address.",
     "Do not show Idea Generator in the File menu or the tray. Keep Help on F1 and CmdOrCtrl+Shift+H."
   ],
   "files": [
     "src/shared/theme.js", "src/main/store.js", "src/main/shared-accounts.js", "src/main/index.js", "src/main/sync.js", "src/main/menu.js",
     "src/main/tray.js", "src/main/auth.js", "src/main/sso.js", "src/main/qr-login.js", "src/shared/qr.js", "src/main/find.js", "src/main/deep-links.js",
     "src/preload/index.js",
-    "src/renderer/tokens.css", "src/renderer/shell.html", "src/renderer/shell.css", "src/renderer/shell.js",
+    "src/renderer/tokens.css", "src/renderer/fonts/*", "src/renderer/shell.html", "src/renderer/shell.css", "src/renderer/shell.js",
     "src/renderer/switcher.html", "src/renderer/switcher.css", "src/renderer/switcher.js",
     "src/renderer/find.html", "src/renderer/find.css", "src/preload/find.js",
     "src/shared/locales/en.json", "src/shared/locales/es.json",

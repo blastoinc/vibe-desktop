@@ -22,9 +22,9 @@ Use the launcher to enter a project ID, reopen a recent project, or select a rec
 
 The Help menu opens the documentation frozen with your Blasto Vibe release or the Help Assistant powered by Blasto Core. Both open inside the workspace. You can also use `blasto-vibe://help/docs` and `blasto-vibe://help/assistant`.
 
-The OS dispatches `blasto-vibe://project/demo`, `blasto-vibe://home` and `blasto-vibe://settings` to the active workspace. A project link opens the Coding page with that project ID. The settings link opens the web settings page. IDs accept 1–128 ASCII letters, digits, underscores or hyphens.
+The OS dispatches `blasto-vibe://project/demo`, `blasto-vibe://home` and `blasto-vibe://settings` to the active workspace. A project link opens that project on the Coding page. The settings link opens the web settings page. IDs accept 1–128 ASCII letters, digits, underscores or hyphens.
 
-Blasto Pulse Desktop can send `blasto-vibe://handoff?title=Review&summary=Plan%20next%20steps`. The desktop opens the Coding page with encoded title and summary parameters. The server controls prefill behavior. Keep secrets out of links because URLs can appear in logs.
+Blasto Pulse Desktop can send `blasto-vibe://handoff?title=Review&summary=Plan%20next%20steps`. The desktop opens the Coding page. The web client does not read the title or summary, so the desktop does not send them. Keep secrets out of links because URLs can appear in logs.
 
 Only the configured top-level workspace can invoke the native methods on `window.blastoDesktop`.
 

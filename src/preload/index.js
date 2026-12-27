@@ -72,7 +72,8 @@ if (process.isMainFrame && ['https:', 'http:'].includes(location.protocol)) {
     } else location.hash = hash
   })
   api.onLocaleChanged(language => {
-    document.documentElement.lang = language
+    // The web client reads this choice when a page loads. It owns the lang of the page, so leave that alone.
+    try { localStorage.setItem('vibe.preferred_language', language) } catch {}
     window.dispatchEvent(new CustomEvent('blasto:locale-change', { detail: language }))
   })
   api.onThemeChanged(theme => {

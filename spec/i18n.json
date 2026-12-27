@@ -12,7 +12,8 @@
     "partition": "persist:blasto-vibe",
     "Accept-Language": {"en": "en-US,en;q=0.9", "es": "es-ES,es;q=0.9"},
     "bridge": "blastoDesktop.onLocaleChanged",
-    "event": "blasto:locale-change"
+    "event": "blasto:locale-change",
+    "storage": "vibe.preferred_language, which the web client reads when a page loads"
   },
   "surfaces": ["crossAppSwitcher", "shell", "titles", "menus", "tray", "contextMenu", "downloads", "notifications", "updates", "OAuth/SSO callbacks", "Core sign-in", "find"],
   "languageTags": "BCP-47",

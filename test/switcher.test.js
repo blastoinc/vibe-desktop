@@ -91,6 +91,20 @@ test('authenticated fallback, throttled focus, network cache, revision and sessi
   await cache.revisionChanged(4)
   assert.deepEqual(cache.rows(), [vibe])
   assert.equal(await cache.launch('pulse', noop, assert.fail), false)
+  // The revision is a hash, so a lower value also means a new list. A value already seen asks for nothing.
+  result = reply(200, data([core, vibe], 2))
+  await cache.revisionChanged(2)
+  assert.deepEqual(cache.rows(), [core, vibe])
+  const count = calls.length
+  await cache.revisionChanged(2)
+  assert.equal(calls.length, count)
+  // A signal that the list does not confirm refreshes once and never loops.
+  await cache.revisionChanged(9)
+  const signalled = calls.length
+  assert.ok(signalled > count)
+  await cache.revisionChanged(9)
+  assert.equal(calls.length, signalled)
+  assert.deepEqual(cache.rows(), [core, vibe])
   result = null
   await cache.refresh('https://other.test')
   assert.deepEqual(cache.rows(), [])
@@ -254,7 +268,7 @@ test('menu and quick jump wrap, filter, trap Tab and restore focus without reloa
 
 test('isolated header accepts only its own frame and active IDs, drops account data on logout and 402', async () => {
   const { switcherView } = require('../src/main/switcher-view')
-  let ipc, model, completed, before, signedOut = false
+  let ipc, model, completed, before, signedOut = false, fetches = 0
   const opened = []
   const page = Object.assign(new EventEmitter(), {
     mainFrame: {}, setWindowOpenHandler: noop, focus: noop,
@@ -273,7 +287,7 @@ test('isolated header accepts only its own frame and active IDs, drops account d
   const workspace = { webContents: { id: 7, mainFrame: {} }, setBounds: noop }
   const client = { cookies: new EventEmitter(), webRequest: {
     onCompleted: cb => { completed = cb }, onBeforeRequest: cb => { before = cb }
-  }, fetch: async () => reply(200, data()) }
+  }, fetch: async () => { fetches++; return reply(200, data()) } }
   const view = switcherView(electron, win, workspace, client, () => origin, () => ({}), noop, () => { signedOut = true })
   page.emit('did-finish-load')
   await view.refresh()
@@ -292,6 +306,13 @@ test('isolated header accepts only its own frame and active IDs, drops account d
   completed({ ...details, url: origin + '/api/auth/login', statusCode: 200 })
   await view.refresh()
   assert.equal(model.apps.length, 3)
+  for (const [name, value, refreshes] of [['X-Blasto-Switcher-Revision', '1', true], ['x-entitlements-revision', '2', true],
+    ['X-Blasto-Switcher-Revision', '3', false], ['X-Blasto-Switcher-Revision', 'bad', false]]) {
+    const count = fetches
+    completed({ ...details, url: origin + '/api/projects', statusCode: 200, responseHeaders: { [name]: [value] } })
+    assert.equal(fetches > count, refreshes, name + ' ' + value)
+    await view.refresh()
+  }
   completed({ ...details, url: origin + '/api/projects', statusCode: 402 })
   assert.ok(model.suspended)
   assert.deepEqual(model.apps, [])

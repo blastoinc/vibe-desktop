@@ -128,7 +128,7 @@ test('find buttons keep their icons and take localized names', () => {
 test('main serves every bridge channel, renders the shell and connects a workspace', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vibe-main-'))
   process.env.BLASTO_SHARED_ACCOUNTS_PATH = path.join(dir, 'shared-accounts.json')
-  const handlers = {}, loaded = [], views = []
+  const handlers = {}, loaded = [], views = [], cookies = []
   // Unlisted Electron members accept any call and do nothing.
   const loose = target => new Proxy(target, { get: (object, key) => key in object || typeof key === 'symbol' ? object[key] : noop })
   const emitter = members => loose(Object.assign(new EventEmitter(), members))
@@ -138,7 +138,8 @@ test('main serves every bridge channel, renders the shell and connects a workspa
     async loadURL(url) { this.mainFrame.url = url; loaded.push(url) }
   })
   const app = emitter({ requestSingleInstanceLock: () => true, whenReady: async () => {}, getPath: () => dir, getLocale: () => 'en-US' })
-  const partition = emitter({ cookies: new EventEmitter(), webRequest: loose({}), fetch: async () => { throw new Error('offline') } })
+  const jar = Object.assign(new EventEmitter(), { set: async cookie => { cookies.push([cookie.url, cookie.name, cookie.value]) } })
+  const partition = emitter({ cookies: jar, webRequest: loose({}), fetch: async () => { throw new Error('offline') } })
   const electron = {
     app, ipcMain: { handle(channel, callback) { handlers[channel] = callback } },
     nativeTheme: emitter({ shouldUseDarkColors: false }), powerMonitor: new EventEmitter(), net: {}, safeStorage: loose({}),
@@ -181,6 +182,15 @@ test('main serves every bridge channel, renders the shell and connects a workspa
   assert.equal(page.mainFrame.url, pathToFileURL(paths.shell).href)
   assert.equal(await handlers.probe(event, 'team.example', true), '')
   assert.equal(loaded.at(-1), ORIGIN + '/')
+  // The web client starts with the desktop theme, and a choice made on the web comes back.
+  assert.deepEqual(cookies.at(-1), [ORIGIN, 'blasto_theme_preference', 'system'])
+  const cookie = { name: 'blasto_theme_preference', value: 'dark', domain: 'team.example', hostOnly: true }
+  const saved = () => JSON.parse(read(path.join(dir, 'settings.json'))).theme_preference
+  jar.emit('changed', {}, { ...cookie, domain: 'other.example' }, 'explicit', false)
+  jar.emit('changed', {}, cookie, 'explicit', true)
+  assert.equal(saved(), 'system')
+  jar.emit('changed', {}, cookie, 'explicit', false)
+  assert.equal(saved(), 'dark')
   // The workspace page must not reach shell-only channels.
   assert.throws(() => handlers.state(event), /Unauthorized/)
 })

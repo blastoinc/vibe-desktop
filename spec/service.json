@@ -11,9 +11,10 @@
     "defaultUrl": null,
     "discovery": ["/api/capabilities", "/api/health"],
     "capabilities": ["vibe.workspace.v1", "vibe.vcs.v1", "vibe.ideas.v1", "vibe.planning.v1", "vibe.context.v1", "vibe.collaboration.v1"],
-    "features": ["chat", "code", "voice_ws", "project_assets", "SSE", "WebSocket", "TOTP", "WebAuthn", "passkeys"],
+    "features": ["chat", "code", "fileUploads", "SSE"],
+    "planned": ["voice_ws", "project_assets", "TOTP", "WebAuthn", "passkeys"],
     "partition": "persist:blasto-vibe",
-    "views": ["/", "/settings"],
+    "views": ["/", "/vibe/settings.html"],
     "compatibility": "Additive v1 extensions only. Ignore unknown fields and capabilities. Missing optional capabilities never prevent connection."
   },
   "desktopCapabilities": ["crossAppSwitcher", "launcher", "recentProjects", "notifications", "tray", "repositoryPicker", "workspaceSwitcher", "pulseHandoff", "nativeDownloads", "fileUploads", "contextMenu", "spellcheck", "findInPage", "themeSync", "localeSync", "coreSSO", "sharedAccounts", "accountSwitcher", "qrLogin"],
@@ -24,7 +25,9 @@
     "dark": "Focused Dark",
     "tokens": "src/renderer/tokens.css",
     "cache": "settings.json theme_preference, with theme kept as an additive alias",
+    "fonts": {"text": "Geist", "headings": "Outfit", "files": "src/renderer/fonts, copied from blastoinc/vibe. Never load fonts from the network"},
     "bridge": "{ source, preference, dark }",
+    "webCookie": "blasto_theme_preference on the workspace origin. The web client reads it before its first paint. Desktop writes its choice there and saves a choice made on the web",
     "profile": "GET and PUT /api/profile/theme on the workspace origin when a session is available",
     "withoutCore": "Keep the local appearance cache and follow the OS when the preference is system"
   },
