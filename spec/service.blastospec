@@ -23,6 +23,7 @@
     "Expose System, Light and Dark in desktop settings, the View menu and the tray.",
     "Send the Core access token only to the workspace origin. Sync theme_preference through the workspace profile when a session is available. Keep local appearance when Core is absent or the profile request fails.",
     "Use the Warm Light and Focused Dark tokens on the shell, Cross-App Switcher, find panel, sign-in callback and window chrome.",
+    "Let the main frame of the workspace write plain text to the clipboard, so its copy buttons work. Refuse clipboard reads, other origins and subframes.",
     "Keep the shell to a title, one short status line and its controls. Do not add explanatory paragraphs.",
     "Show a signed-out card with the Blasto Vibe logo, one Blasto URL field and Sign in with Blasto Core. Remember the last URL. Never prefill a hosted Blasto default. Tuck check connection, connect, username and password sign-in, and recent workspaces under More options. Show Retry only after a connection or sign-in error.",
     "Offer Sign in with QR code on the signed-out card. Create an approve challenge at POST /api/auth/qr/create, show blasto://qr-login?v=1 with the encoded Core URL, poll GET /api/auth/qr/status with the vibe-desktop clientId and X-QR-Poll-Token, using the coreOrigin and ssoClientId settings only for the workspace they were set for, and on approved save the account to shared-accounts.json.",

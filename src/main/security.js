@@ -88,4 +88,8 @@ function guard(contents, origin, shellURL, open, route, signIn = () => false, ss
     return { action: 'deny' }
   })
 }
-module.exports = { parse, preferences, workspace, workspaceOrigin, normalizeBlastoUrl, trusted, coreRoute, external, guard }
+// Copy buttons of the workspace page may put plain text on the clipboard. Reading it stays refused.
+function copies(permission, source, origin, details) {
+  return permission === 'clipboard-sanitized-write' && details?.isMainFrame === true && trusted(source, origin)
+}
+module.exports = { copies, parse, preferences, workspace, workspaceOrigin, normalizeBlastoUrl, trusted, coreRoute, external, guard }
