@@ -1,0 +1,70 @@
+name: Draft release
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The number at the end of the address of a finished, signed "Desktop release" run on main.
+        required: true
+permissions:
+  actions: read
+  contents: write
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo '::error::Drafts are created from main only.'
+          exit 1
+      - name: Check the signed run
+        id: run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          if [[ ! "$RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo '::error::Enter the number of a workflow run.'
+            exit 1
+          fi
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")
+          if ! jq -e '.conclusion == "success" and .event == "workflow_dispatch" and .head_branch == "main" and (.path | startswith(".github/workflows/release.yml"))' <<< "$run" > /dev/null; then
+            echo '::error::Choose a successful "Desktop release" run that was started by hand on main.'
+            exit 1
+          fi
+          echo "sha=$(jq -r .head_sha <<< "$run")" >> "$GITHUB_OUTPUT"
+      # The version and the checks come from the commit that was signed.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.run.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download the signed packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'Blasto-Vibe-*' --dir artifacts
+          mkdir release
+          find artifacts -type f -exec mv -n -t release {} +
+          echo "VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+      - name: Check the packages and sign the checksums of every file
+        env:
+          LINUX_GPG_PRIVATE_KEY: ${{ secrets.LINUX_GPG_PRIVATE_KEY }}
+          LINUX_GPG_PASSPHRASE: ${{ secrets.LINUX_GPG_PASSPHRASE }}
+          LINUX_GPG_FINGERPRINT: ${{ secrets.LINUX_GPG_FINGERPRINT || vars.LINUX_GPG_FINGERPRINT }}
+        run: node scripts/publish-downloads.js checksums release "$VERSION"
+      - name: Save the packages in a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.run.outputs.sha }}
+        run: |
+          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if grep -qxF "v$VERSION" <<< "$existing"; then
+            echo "::error::A release for v$VERSION already exists. Update the package version or remove the old draft."
+            exit 1
+          fi
+          gh release create "v$VERSION" release/* --repo "$GITHUB_REPOSITORY" --draft --target "$SHA" \
+            --title "Blasto Vibe Desktop $VERSION" --generate-notes

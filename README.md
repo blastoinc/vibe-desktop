@@ -1,6 +1,6 @@
 # Blasto Vibe Desktop
 
-Blasto Inc’s Electron client for [Blasto Vibe](https://github.com/blastoinc/vibe) runs on macOS, Windows and Linux. Public downloads are not available yet. [GitHub Releases](https://github.com/blastoinc/vibe-desktop/releases) is an internal record. See [how installers are distributed](docs/DESKTOP_RELEASE.md#distribute-the-signed-installers).
+Blasto Inc’s Electron client for [Blasto Vibe](https://github.com/blastoinc/vibe) runs on macOS, Windows and Linux. Customers download published versions from [blasto.dev/download](https://blasto.dev/download/). [GitHub Releases](https://github.com/blastoinc/vibe-desktop/releases) is an internal record. See [how installers are distributed](docs/DESKTOP_RELEASE.md#distribute-the-signed-installers).
 
 ## Connect
 

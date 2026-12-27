@@ -20,34 +20,51 @@ Review the hardened runtime entitlements in build/entitlements.mac.plist before 
 
 GitHub Releases in this private repository are the internal record of what was built. Customers cannot open them.
 
-Set RELEASE_TOKEN to a repository-scoped token with contents write permission. A pushed tag matching the package version, for example `v1.0.0`, always signs every platform and fails if any signing secret or variable is missing. With RELEASE_TOKEN, the same run then creates a draft release after every platform builds, signs and verifies. Without the token, a signed tag still uploads Actions artifacts and does not create a draft.
+Use the [Draft release workflow](#create-the-draft) for anything customers will download, because only it signs the checksums of every file. A tag can still create a draft for internal use, which **Publish download** refuses.
+
+For tag drafts, set RELEASE_TOKEN to a repository-scoped token with contents write permission. A pushed tag matching the package version, for example `v1.0.0`, always signs every platform and fails if any signing secret or variable is missing. With RELEASE_TOKEN, the same run then creates a draft release after every platform builds, signs and verifies. Without the token, a signed tag still uploads Actions artifacts and does not create a draft.
 
 Verify all architectures, installers, signatures, blockmaps and generated latest metadata in the draft. Check the Linux files against `SHA256SUMS` and `SHA256SUMS.asc`, and check every uploaded file against `Blasto-Vibe-Desktop-<version>-SHA256SUMS.txt`. Check installation, deep links, recovery and upgrade from the preceding signed version in release validation infrastructure. Publish the complete draft manually. To rebuild a tag, delete its draft first.
 
 ## Distribute the signed installers
 
-**No public download location exists yet.** This section describes the recommended one. blasto.dev already runs on Cloudflare, so use an R2 bucket on its own subdomain and link to it from the website. Nothing in this repository uploads there.
+This repository is private, so customers cannot open its GitHub Releases. Keep those releases as the internal record of what was built, signed and approved. Never put a GitHub token in a public link or in the app.
 
-Set it up once:
+Customers download from a public Cloudflare R2 bucket. [blasto.dev/download](https://blasto.dev/download/) links to it.
 
-1. In Cloudflare, create an R2 bucket named `blasto-downloads` and connect the custom domain `downloads.blasto.dev`. Leave the `r2.dev` address off. Files in the bucket are public, so store only released installers there.
-2. In `electron-builder.yml`, replace the `publish` block with the one below and update its check in `test/contracts.test.js`. Do this before the first public release. Apps look for updates at the address they were built with, and the current GitHub address is private, so automatic updates cannot work for customers until this changes.
+| Part | Value |
+| --- | --- |
+| Bucket | `blasto-downloads`, used only for public files |
+| Address | `https://downloads.blasto.dev`, connected as the bucket's custom domain |
+| Current version | `/vibe-desktop/latest/` with `Blasto-Vibe-Desktop-mac-arm64.dmg`, `Blasto-Vibe-Desktop-mac-x64.dmg`, `Blasto-Vibe-Desktop-windows-x64.exe`, `Blasto-Vibe-Desktop-linux-x64.AppImage`, `Blasto-Vibe-Desktop-linux-x64.deb` |
+| Every version | `/vibe-desktop/v1.0.0/Blasto-Vibe-Desktop-1.0.0-arm64.dmg` and so on, with `SHA256SUMS` and the signatures |
+| Updates | `/vibe-desktop/latest.yml`, `latest-mac.yml` and `latest-linux.yml`. Installed apps read them. |
 
-```yaml
-publish:
-  provider: generic
-  url: https://downloads.blasto.dev/vibe-desktop
-```
+The names under `latest/` stay the same for every version, so a new version needs no website change. Never rename them.
 
-3. In `blastoinc/website`, add a download page at `https://blasto.dev/download/`. Link the Mac DMGs for Apple silicon and Intel, the Windows EXE, and the Linux AppImage and deb. Show the version, the checksums link and the Linux key fingerprint.
+### Set up once
 
-For each release:
+Create an R2 account token with **Object Read & Write** for the `blasto-downloads` bucket only. Store its two values in this repository as the secrets `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`. The Linux signing secrets must be set too.
 
-1. Download the files from the approved GitHub release and check them again with `sha256sum --check` on the SHA256SUMS file. Never upload files from an unsigned run.
-2. Upload everything except the `latest*.yml` files to `vibe-desktop/` in the bucket. Keep all files in that one folder because the updater expects them side by side. Keep older versions and never replace a published file.
-3. Download each installer from its public address without signing in, and check its signature and checksum.
-4. Upload `latest.yml`, `latest-mac.yml` and `latest-linux.yml` last, with `Cache-Control: no-cache`. This is the step that offers the update to installed apps.
-5. Update the version and links on the download page.
+### Create the draft
+
+1. Run **Actions > Desktop release** on `main`. Every platform must finish signed.
+2. Run **Actions > Draft release** on `main` with the number at the end of that run's address. It checks the Linux signatures, writes and signs `SHA256SUMS` for every file, and saves a draft release. It refuses unsigned runs and versions that already have a release.
+3. Install and test the packages from the draft, then publish the draft in GitHub. This is the approval.
+
+### Publish a version
+
+Run **Actions > Publish download** on `main` and enter the version, such as `1.0.0`. The workflow:
+
+1. Downloads the files of the published release. It refuses a draft.
+2. Checks the signature of `SHA256SUMS` against `LINUX_GPG_FINGERPRINT` and every file against `SHA256SUMS`.
+3. Uploads the version to its own folder. A published version is never replaced with other files.
+4. Points the names under `latest/` to this version.
+5. Uploads `latest*.yml` last. This is the step that offers the update to installed apps. Then it checks that the public address serves the files.
+
+To go back, run the workflow again with the earlier version. Installed apps never downgrade, so correct a faulty release with a higher version. To withdraw a version, go back first, then delete its folder and purge it from the Cloudflare cache.
+
+Installed apps keep the update address they were built with. Never change `publish.url` in `electron-builder.yml`.
 
 ## Updates
 
