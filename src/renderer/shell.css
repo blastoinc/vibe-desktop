@@ -103,5 +103,21 @@ h2 { margin: 24px 0 4px }
 #projects, #recent { margin-inline: -12px }
 #projects h2, #recent h2 { padding: 0 12px }
 
+/* The outline of the web workspace, shown while the app reads its accounts. */
+#outline, [data-mode="opening"] :is(header, main) { display: none }
+[data-mode="opening"] #outline { position: fixed; inset: 0; display: grid; grid-template-columns: 264px 1fr }
+#outline span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.rail { padding: 24px 16px; border-right: 1px solid var(--line); background: var(--surface-subtle) }
+.rail i { display: block; height: 12px; margin-bottom: 20px; border-radius: 6px; background: var(--selected); animation: pulse 1.6s ease-in-out infinite }
+.rail i:nth-child(2) { width: 75% }
+.rail i:nth-child(3) { width: 55% }
+#outline .composer { place-self: end center; width: min(100% - 32px, 768px); height: 104px; margin-bottom: 20px; border-radius: 22px }
+/* The web workspace hides its sidebar at this width too. */
+@media (max-width: 1023px) {
+  [data-mode="opening"] #outline { grid-template-columns: 1fr }
+  .rail { display: none }
+}
+
+@keyframes pulse { 50% { opacity: .3 } }
 @keyframes spin { to { rotate: 1turn } }
 @media (prefers-reduced-motion: reduce) { *, ::before { animation: none !important; transition: none !important } }

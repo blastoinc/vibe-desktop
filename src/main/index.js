@@ -26,11 +26,12 @@ const paths = require('./paths')
 
 const { openOrigin } = require('./switcher')
 const { switcherView } = require('./switcher-view')
-let contents, switcher, incoming
+let view, contents, switcher, waiting
 const shellURL = pathToFileURL(paths.shell).href
 let auth, sso, client, find, initialToken, shared
 let win, store, tray, checkUpdates, language, t, pending
-let mode = 'first', quitting = false, generation = 0, stableTimer
+// 'opening' until the accounts are read, then the name of a local screen or 'remote' for the workspace.
+let mode = 'opening', quitting = false, generation = 0, stableTimer
 let addingAccount = false, loginFailed = false, applyingAccount = false
 let qrFlow = null
 const qr = createQrLogin()
@@ -50,8 +51,15 @@ function active() {
   if (trusted(contents.getURL(), origin())) return contents
 }
 
-// Core sign-in works from the launcher too, but never during setup or recovery.
-const ssoOrigin = () => state().recovery || !state().configured ? null : origin()
+// Core sign-in works from the launcher too, but never before the accounts are read, during setup or in recovery.
+const ssoOrigin = () => !sso || state().recovery || !state().configured ? null : origin()
+
+/** Runs a request of the person now, or once the accounts are read. Only the last one counts. */
+function whenRead(action) {
+  focus()
+  if (sso) action()
+  else waiting = action
+}
 
 async function confirm(key, target = origin()) {
   const { response } = await dialog.showMessageBox(win, {
@@ -74,7 +82,10 @@ function syncWindow() {
 function paint() {
   applyNative(nativeTheme, state().theme_preference)
   const color = canvas(nativeTheme.shouldUseDarkColors)
-  if (win && !win.isDestroyed()) win.setBackgroundColor(color)
+  if (win && !win.isDestroyed()) {
+    win.setBackgroundColor(color)
+    view.setBackgroundColor(color)
+  }
   return color
 }
 
@@ -90,7 +101,7 @@ function shareTheme() {
 }
 
 async function workspaceTheme(value) {
-  if (!client || !state().configured || state().recovery) return null
+  if (!client || !sso || !state().configured || state().recovery) return null
   const source = origin()
   let token = null
   try { token = await sso.token() } catch { token = null }
@@ -99,7 +110,7 @@ async function workspaceTheme(value) {
 }
 
 function updateMenu() {
-  if (t) menu({ Menu: electron.Menu, t, actions, state: state(), sso: sso.enabled(), multiple: switcher?.multiple() })
+  if (t) menu({ Menu: electron.Menu, t, actions, state: state(), sso: sso?.enabled(), multiple: switcher?.multiple() })
 }
 
 function refresh() {
@@ -109,7 +120,16 @@ function refresh() {
   paint()
   syncWindow()
   updateMenu()
-  tray(t, data, mode === 'remote' ? 'online' : mode === 'offline' ? 'offline' : data.recovery ? 'safe' : 'local')
+  tray(t, data, mode === 'remote' ? 'online' : mode === 'offline' || mode === 'opening' ? mode :
+    data.recovery ? 'safe' : 'local')
+}
+
+/** Shows the outline of the workspace while the accounts are read. A slow disk must not hold them back for long. */
+function showOutline() {
+  refresh()
+  return Promise.race([
+    contents.loadURL(shellURL).catch(() => {}), new Promise(resolve => setTimeout(resolve, 1000))
+  ]).then(() => new Promise(resolve => setImmediate(resolve))) // The outline still asks for its language.
 }
 
 function showShell(next) {
@@ -205,8 +225,11 @@ async function restoreSharedAccount() {
 
 function visit(route) {
   pending = route
-  if (!win) return
   focus()
+  if (!sso) {
+    waiting = null
+    return
+  }
   if (!state().configured || state().recovery) return showShell('first')
   if (sendHelp(active(), route)) {
     pending = null
@@ -317,14 +340,13 @@ function connect(target, route) {
 function receive(url) {
   const target = openOrigin(url)
   if (target) {
-    if (!win) incoming = target
-    else bindWorkspace(target).catch(() => ssoMessage('failed'))
+    whenRead(() => bindWorkspace(target).catch(() => ssoMessage('failed')))
     return
   }
   const data = parseAuthCallback(url)
   if (data) {
     if (sso?.receive(data)) return
-    if (!win && data.token && !data.state) initialToken = data
+    if (!sso && data.token && !data.state) initialToken = data
     else if (active()) auth.receive(data)
     return
   }
@@ -341,8 +363,8 @@ const actions = {
   back: () => { if (active()) contents.navigationHistory.goBack() },
   forward: () => { if (active()) contents.navigationHistory.goForward() },
   switcher_shortcut_hint: () => switcher.jump(),
-  launcher: () => showShell(state().configured ? 'launcher' : 'first'),
-  settings: () => showShell('settings'),
+  launcher: () => whenRead(() => showShell(state().configured ? 'launcher' : 'first')),
+  settings: () => whenRead(() => showShell('settings')),
   ssoSignIn: () => signIn(), ssoSignOut: () => signOut(),
   language: language => {
     store.save({ language })
@@ -361,6 +383,7 @@ function bridges() {
       const frame = event.senderFrame
       if (event.sender !== contents || !frame || frame !== contents.mainFrame ||
           !trusted(frame.url, origin(), shellURL) || shellOnly !== (frame.url === shellURL) ||
+          (!sso && channel !== 'state') ||
           (!shellOnly && (state().recovery || !state().configured || mode !== 'remote'))) {
         throw new Error('Unauthorized')
       }
@@ -574,16 +597,9 @@ function markStartup() {
   stableTimer = setTimeout(() => store.save({ started: null, crashes: [] }), 30000)
 }
 
-function start() {
-  store = createStore(path.join(app.getPath('userData'), 'settings.json'))
+/** Reads the shared accounts and the encrypted session, which can wait for the system keychain. */
+function readAccounts() {
   shared = createSharedAccounts()
-  markStartup()
-  app.setAppUserModelId('dev.blasto.vibe.desktop')
-  if (app.isPackaged) app.setAsDefaultProtocolClient('blasto-vibe')
-  session.defaultSession.setPermissionRequestHandler((_, __, callback) => callback(false))
-  session.defaultSession.setPermissionCheckHandler(() => false)
-  const partition = 'persist:blasto-vibe'
-  const persistent = client = session.fromPartition(partition)
   const vault = createVault(path.join(app.getPath('userData'), 'core-session'), electron.safeStorage)
   sso = ssoManager({
     origin: ssoOrigin, settings: state, language: () => language, theme: () => state().theme_preference,
@@ -614,7 +630,18 @@ function start() {
     if (shared.exists()) sso.forget()
     else persistAccount(vaultSession)
   }
-  syncHeaders(persistent, origin, () => language, sso.token, (details, value) => switcher?.observe(details, value))
+  syncHeaders(client, origin, () => language, sso.token, (details, value) => switcher?.observe(details, value))
+}
+
+async function start() {
+  store = createStore(path.join(app.getPath('userData'), 'settings.json'))
+  markStartup()
+  app.setAppUserModelId('dev.blasto.vibe.desktop')
+  if (app.isPackaged) app.setAsDefaultProtocolClient('blasto-vibe')
+  session.defaultSession.setPermissionRequestHandler((_, __, callback) => callback(false))
+  session.defaultSession.setPermissionCheckHandler(() => false)
+  const partition = 'persist:blasto-vibe'
+  const persistent = client = session.fromPartition(partition)
   persistent.setPermissionCheckHandler((contents, permission, source, details) =>
     !!contents && contents === active() && (copies(permission, source, origin(), details) ||
     permission === 'media' && source === origin() && details.mediaType === 'audio'))
@@ -638,16 +665,17 @@ function start() {
     backgroundColor,
     webPreferences: preferences
   })
-  const view = new electron.WebContentsView({ webPreferences: {
+  view = new electron.WebContentsView({ webPreferences: {
     ...preferences, partition, preload: paths.preload,
     additionalArguments: ['--blasto-theme=' + state().theme_preference]
   } })
+  view.setBackgroundColor(backgroundColor)
   contents = view.webContents
   switcher = switcherView(electron, win, view, persistent, ssoOrigin, () => ({
     language, messages: catalogs[language], dark: nativeTheme.shouldUseDarkColors,
     preference: state().theme_preference
   }), updateMenu, () => sso.signOut(), {
-    state: () => shared.publicState(),
+    state: () => shared?.publicState(),
     switchTo: async id => {
       const account = shared.setActive(id)
       return account ? applyAccount(account) : false
@@ -674,7 +702,7 @@ function start() {
     if ((frame.isMainFrame ?? main) && !(frame.isSameDocument ?? inPlace)) {
       auth.listen(null)
       // The web app opens this page after its own sign-out, so end the desktop session with it.
-      if (sso.allows(frame.url) && new URL(frame.url).pathname === '/logout') {
+      if (sso?.allows(frame.url) && new URL(frame.url).pathname === '/logout') {
         switcher.clear()
         sso.signOut()
       }
@@ -721,7 +749,7 @@ function start() {
       }
     }
     return false
-  }, sso.allows)
+  }, url => !!sso?.allows(url))
   bridges()
   client.cookies.on('changed', (_, cookie, cause, removed) => {
     const value = removed ? null : cookieTheme(cookie, ssoOrigin())
@@ -738,11 +766,10 @@ function start() {
     if (!quitting) { event.preventDefault(); win.hide() }
   })
   win.on('focus', () => { restoreSharedAccount().catch(() => {}) })
-  shared.watch(() => { restoreSharedAccount().then(() => switcher?.render()).catch(() => {}) })
   app.on('before-quit', () => {
     quitting = true
     auth.cancel()
-    sso.cancel()
+    sso?.cancel()
     clearTimeout(stableTimer)
     store.save({ started: null, crashes: [] })
   })
@@ -768,12 +795,17 @@ function start() {
     markStartup()
     showShell('offline')
   })
+  if (!state().recovery) await showOutline()
+  if (quitting) return
+  readAccounts()
+  shared.watch(() => { restoreSharedAccount().then(() => switcher?.render()).catch(() => {}) })
   if (state().recovery) showShell('first')
   else if (shared.active() || shared.exists()) restoreSharedAccount().catch(() => showShell('first'))
   else if (state().configured) visit(pending || '/')
-  else showShell('first')
+  // An accounts file without an account that Vibe can use leads to sign-in too.
+  if (mode === 'opening') showShell('first')
   switcher.refresh(true)
-  if (incoming) bindWorkspace(incoming).catch(() => ssoMessage('failed'))
+  waiting?.()
   if (!state().recovery) checkUpdates()
 }
 
@@ -781,5 +813,8 @@ if (!app.requestSingleInstanceLock()) app.quit()
 else {
   register(app, receive, focus)
   app.on('activate', focus)
-  app.whenReady().then(start)
+  app.whenReady().then(start).catch(error => {
+    console.error(error)
+    app.exit(1)
+  })
 }
