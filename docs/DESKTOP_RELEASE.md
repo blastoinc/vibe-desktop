@@ -68,6 +68,6 @@ Installed apps keep the update address they were built with. Never change `publi
 
 ## Updates
 
-Packaged clients use electron-updater and the provider configuration generated from electron-builder.yml. That address must be readable by clients without embedded access tokens. Stable releases are checked at startup and from Help. Downloads prompt before restart. Recovery suppresses updates. Linux self-update is restricted to AppImage. Upgrade deb installations through package management.
+Packaged clients use electron-updater and the provider configuration generated from electron-builder.yml. That address must be readable by clients without embedded access tokens. Stable releases are checked from Help and once after each start, when the workspace page has loaded or after ten seconds. Downloads prompt before restart. Recovery suppresses updates. Linux self-update is restricted to AppImage. Upgrade deb installations through package management.
 
 For a faulty release, stop distribution and publish a corrected higher version. Preserve settings compatibility because automatic downgrades are disabled.

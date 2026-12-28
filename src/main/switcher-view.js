@@ -45,11 +45,11 @@ function switcherView(electron, win, workspace, client, origin, labels, updateMe
     bearer = null
     cache.reset(origin(), cache.suspended())
   }
-  function authenticate(credential) {
+  function authenticate(credential, now = true) {
     signedOut = false
     bearer = credential
     cache.reset(origin(), cache.suspended())
-    refresh()
+    if (now) refresh()
   }
   // Token-only workspaces supply their own bearer on same-origin API requests.
   function observe(details, value) {

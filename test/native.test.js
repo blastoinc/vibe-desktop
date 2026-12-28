@@ -77,3 +77,16 @@ test('updates skip recovery and require restart consent', async () => {
   await downloaded()
   assert.equal(installs, 1)
 })
+
+test('the automatic update check does not silence one that the person started', async () => {
+  const messages = []
+  const updater = Object.assign(new EventEmitter(), { checkForUpdates: async () => {} })
+  const check = updates(updater, { showMessageBox: async ({ message }) => { messages.push(message) } }, translator('en'), () => true)
+  await check()
+  updater.emit('update-not-available')
+  assert.deepEqual(messages, [])
+  await check(true)
+  await check()
+  updater.emit('update-not-available')
+  assert.deepEqual(messages, [translator('en')('current')])
+})
