@@ -317,4 +317,18 @@ test('isolated header accepts only its own frame and active IDs, drops account d
   assert.ok(model.suspended)
   assert.deepEqual(model.apps, [])
   assert.equal(await ipc(event, 'core'), false)
+
+  // Quitting destroys the workspace view before its last requests finish.
+  delete workspace.webContents
+  signedOut = false
+  for (const webContentsId of [7, undefined]) {
+    let done = 0
+    before({ ...details, webContentsId }, () => done++)
+    assert.equal(done, 1)
+    completed({ ...details, webContentsId, url: origin + '/api/auth/login', statusCode: 200 })
+    view.observe({ ...details, webContentsId }, 'Bearer late')
+  }
+  assert.equal(signedOut, false)
+  page.close = noop
+  win.emit('closed')
 })
