@@ -132,6 +132,18 @@ function showOutline() {
   ]).then(() => new Promise(resolve => setImmediate(resolve))) // The outline still asks for its language.
 }
 
+/** Runs background checks once the workspace page has loaded, or after ten seconds, so they never compete with it. */
+function afterLoad(run) {
+  const timer = setTimeout(start, 10000).unref()
+  const check = () => { if (active()) start() }
+  function start() {
+    clearTimeout(timer)
+    contents.off('did-finish-load', check)
+    if (!quitting) run()
+  }
+  contents.on('did-finish-load', check)
+}
+
 function showShell(next) {
   auth.cancel()
   initialToken = null
@@ -193,7 +205,8 @@ async function applyAccount(account, route = '/') {
     if (session) sso.restore(session)
     else sso.forget()
     shared.setActive(account.id)
-    switcher?.authenticate()
+    // At the start the switcher waits for the page, like the other background checks.
+    switcher?.authenticate(undefined, mode !== 'opening')
     visit(route)
     return true
   } finally { applyingAccount = false }
@@ -799,14 +812,17 @@ async function start() {
   if (quitting) return
   readAccounts()
   shared.watch(() => { restoreSharedAccount().then(() => switcher?.render()).catch(() => {}) })
+  if (!state().recovery) afterLoad(() => {
+    // The page refreshes the switcher when it loads, so this only helps when it did not.
+    switcher.refresh(true)
+    checkUpdates()
+  })
   if (state().recovery) showShell('first')
   else if (shared.active() || shared.exists()) restoreSharedAccount().catch(() => showShell('first'))
   else if (state().configured) visit(pending || '/')
   // An accounts file without an account that Vibe can use leads to sign-in too.
   if (mode === 'opening') showShell('first')
-  switcher.refresh(true)
   waiting?.()
-  if (!state().recovery) checkUpdates()
 }
 
 if (!app.requestSingleInstanceLock()) app.quit()

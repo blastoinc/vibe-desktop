@@ -21,7 +21,7 @@ function updates(updater, dialog, translate, enabled, checked) {
   })
   return async (interactive = false) => {
     if (!enabled()) return interactive && message('unavailable')
-    manual = interactive
+    manual ||= interactive // The automatic check must not silence one that the person started.
     try { await updater.checkForUpdates() }
     catch {
       if (manual) message('unavailable')
