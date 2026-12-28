@@ -20,6 +20,7 @@
   "policy": [
     "Apply nativeTheme.themeSource from the cached theme_preference before creating the window so launch does not flash the wrong canvas.",
     "Show the window with the header and a local outline of the workspace first. After at most one second read the shared accounts and the encrypted session, and then open the workspace, or sign-in without a saved account. Links, Quick launcher and Preferences wait until the accounts are read. Recovery skips the outline.",
+    "While the outline loads, open one connection to the saved workspace origin with session.preconnect. Never do so without a workspace that is set up or in recovery.",
     "At the start refresh the app switcher list and check for updates once the workspace page has loaded, or after ten seconds if it does not load. Check for updates in the Help menu works at any time.",
     "Keep theme as an additive alias of theme_preference. Default to system and follow the OS appearance.",
     "Expose System, Light and Dark in desktop settings, the View menu and the tray.",

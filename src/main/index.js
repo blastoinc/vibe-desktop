@@ -655,6 +655,8 @@ async function start() {
   session.defaultSession.setPermissionCheckHandler(() => false)
   const partition = 'persist:blasto-vibe'
   const persistent = client = session.fromPartition(partition)
+  // Connect while the outline loads and the accounts are read. No request is sent yet.
+  if (state().configured && !state().recovery) client.preconnect({ url: origin() })
   persistent.setPermissionCheckHandler((contents, permission, source, details) =>
     !!contents && contents === active() && (copies(permission, source, origin(), details) ||
     permission === 'media' && source === origin() && details.mediaType === 'audio'))

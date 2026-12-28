@@ -13,6 +13,10 @@ const index = require.resolve('../src/main/index')
 const shellURL = pathToFileURL(require('../src/main/paths').shell).href
 const origin = 'https://team.example'
 const configured = { version: 2, workspace: origin, configured: true }
+const ada = {
+  baseUrl: origin, coreUrl: 'https://core.example', email: 'ada@team.example', sub: 'ada', clientId: 'vibe-desktop',
+  tokens: { accessToken: 'access', refreshToken: 'refresh', expiresAt: Date.now() + 3600000 }
+}
 const noop = () => {}
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 async function settle() {
@@ -27,17 +31,13 @@ async function launch(t, settings, { account = false, packaged = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vibe-start-'))
   process.env.BLASTO_SHARED_ACCOUNTS_PATH = path.join(dir, 'shared-accounts.json')
   if (settings) fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify(settings))
-  if (account) {
-    createSharedAccounts().upsert({
-      baseUrl: origin, coreUrl: 'https://core.example', email: 'ada@team.example', sub: 'ada', clientId: 'vibe-desktop',
-      tokens: { accessToken: 'access', refreshToken: 'refresh', expiresAt: Date.now() + 3600000 }
-    })
-  }
+  const share = value => createSharedAccounts().upsert(value)
+  if (account) share(ada)
   fs.writeFileSync(path.join(dir, 'core-session'), 'sealed')
   t.mock.method(fs, 'watch', () => ({ close: noop }))
 
-  const steps = [], checks = [], handlers = {}, views = [], titles = [], exits = []
-  let menu, paint, finish, history = []
+  const steps = [], checks = [], connections = [], handlers = {}, views = [], titles = [], exits = []
+  let menu, window, paint, finish, send, history = []
   const painted = new Promise(resolve => { paint = resolve })
   const finished = new Promise(resolve => { finish = resolve })
   // Unlisted Electron members accept any call and do nothing.
@@ -64,7 +64,8 @@ async function launch(t, settings, { account = false, packaged = false } = {}) {
     getPath: () => dir, getLocale: () => 'en-US', getPreferredSystemLanguages: () => ['en-US']
   })
   const partition = emitter({
-    cookies: Object.assign(new EventEmitter(), { set: async () => {} }), webRequest: loose({}),
+    cookies: Object.assign(new EventEmitter(), { set: async () => {} }),
+    webRequest: loose({ onBeforeSendHeaders(handler) { send = handler } }), preconnect: options => connections.push(options),
     fetch: async url => {
       if (url === origin + '/api/entitlements') checks.push('switcher')
       throw new Error('offline')
@@ -82,7 +83,8 @@ async function launch(t, settings, { account = false, packaged = false } = {}) {
     nativeImage: { createFromPath: () => loose({}) }, Tray: function () { return loose({}) },
     BrowserWindow: function ({ backgroundColor }) {
       steps.push('window ' + backgroundColor)
-      return emitter({ contentView: loose({}), getContentSize: () => [800, 600], isDestroyed: () => false, setTitle: title => titles.push(title) })
+      window = emitter({ contentView: loose({}), getContentSize: () => [800, 600], isDestroyed: () => false, setTitle: title => titles.push(title) })
+      return window
     },
     WebContentsView: function () {
       const view = loose({ webContents: contents(), setBackgroundColor(color) { this.color = color } })
@@ -107,8 +109,10 @@ async function launch(t, settings, { account = false, packaged = false } = {}) {
   await settle()
   const page = views[0].webContents
   return {
-    app, steps, checks, titles, exits, view: views[0], history: () => history.map(entry => entry.url),
+    app, steps, checks, connections, share, titles, exits, window, view: views[0], history: () => history.map(entry => entry.url),
     call: (channel, ...args) => handlers[channel]({ sender: page, senderFrame: page.mainFrame }, ...args),
+    bearer: () => new Promise(resolve => send({ url: origin + '/api/state', requestHeaders: {} },
+      ({ requestHeaders }) => resolve(requestHeaders.Authorization))),
     choose: key => menu.flatMap(group => group.submenu).find(item => item.label === catalogs.en[key]).click(),
     paint: async () => { paint(); await settle() },
     finish: async () => { finish(); await settle() }
@@ -259,4 +263,39 @@ test('the switcher and the updates start after ten seconds when the page does no
     await settle()
     assert.deepEqual(checks, [])
   })
+})
+
+test('the connection to the saved workspace opens before its page loads', async t => {
+  for (const [name, settings, urls] of [
+    ['set up', configured, [origin]], ['not set up', undefined, []], ['signed out', { ...configured, configured: false }, []],
+    ['recovery', { ...configured, started: Date.now(), crashes: [Date.now(), Date.now()] }, []]
+  ]) {
+    await t.test(name, async t => {
+      const { connections, paint } = await launch(t, settings)
+      assert.deepEqual(connections, urls.map(url => ({ url })))
+      await paint()
+      assert.equal(connections.length, urls.length)
+    })
+  }
+})
+
+test('the open page stays when another Blasto app renews the login', async t => {
+  const { steps, window, share, bearer, call, choose, paint } = await launch(t, configured, { account: true })
+  const pages = () => steps.filter(step => step.startsWith(origin)).length
+  const renew = async (accessToken, person = {}) => {
+    share({ ...ada, ...person, tokens: { ...ada.tokens, accessToken, refreshToken: accessToken + '-refresh' } })
+    window.emit('focus')
+    await settle()
+  }
+  await paint()
+  assert.deepEqual([pages(), await bearer()], [1, 'Bearer access'])
+  await renew('second')
+  assert.deepEqual([pages(), await bearer()], [1, 'Bearer second'])
+  choose('settings')
+  await renew('third')
+  assert.deepEqual([pages(), await bearer()], [1, 'Bearer third'])
+  assert.equal(call('state').mode, 'settings')
+  // The account of another person still opens its own page.
+  await renew('other', { email: 'grace@team.example', sub: 'grace' })
+  assert.deepEqual([pages(), await bearer()], [2, 'Bearer other'])
 })

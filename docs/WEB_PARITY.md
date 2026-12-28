@@ -19,6 +19,8 @@ Back and forward use the bracket keys with Command or Ctrl. Find uses Command or
 
 Desktop shows its window at once, with the header and an outline of the workspace. The outline is part of the app, so it needs no server, account or network. It follows the saved language and theme. Then Desktop reads the shared accounts and the encrypted session, and loads the workspace. Without a saved account it shows sign-in. Links, Quick launcher and Preferences opened during this time wait until the accounts are read. Recovery mode skips the outline.
 
+While the outline loads, Desktop opens one connection to the saved workspace. It sends no request until the page loads. Desktop does not connect early without a workspace or in recovery mode.
+
 The app switcher list and the update check wait until the workspace page has loaded, or ten seconds if it does not load.
 
 ## Workspace integration contract
