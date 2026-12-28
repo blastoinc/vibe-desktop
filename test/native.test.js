@@ -33,7 +33,7 @@ test('clicking an OS notification routes validated links only', () => {
   const send = link => notify(Notice, translator('es'), 'Activity', link, target => { route = target })
   assert.equal(send('https://example.org'), false)
   assert.equal(send('blasto-vibe://project/1'), true)
-  assert.equal(route, '/?project=1')
+  assert.equal(route, '/vibe/?project=1')
 })
 
 test('localized menu and tray share shortcuts and actions', () => {

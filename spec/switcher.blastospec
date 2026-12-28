@@ -6,9 +6,10 @@
   "scheme": "blasto-vibe://",
   "requests": ["GET /api/entitlements", "GET /api/app-switcher"],
   "observed": ["/api/entitlements/sync", "/api/auth/logout", "/api/auth/login", "/api/auth/verify", "/api/auth/qr/create"],
-  "refresh": ["startup", "authentication", "focus or resume after 30 seconds", "X-Entitlements-Revision", "blasto:entitlements-change detail.revision", "before launch"],
+  "refresh": ["startup", "authentication", "focus or resume after 30 seconds", "X-Blasto-Switcher-Revision", "X-Entitlements-Revision", "blasto:entitlements-change detail.revision", "before launch"],
   "policy": [
     "Require api_version 1 and a Vibe switcher with a nonnegative integer revision. Preserve unique entitled rows in response order.",
+    "Treat the revision as a hash of the app list, not a counter. Refresh once for every value that differs from the current one, higher or lower.",
     "Keep the payload only in main memory for the active workspace and account. Drop on session changes, logout or denial. Network and server failures may reuse the current session payload.",
     "HTTP 402 collapses the switcher and blocks handoff pending successful entitlement verification. Keep host renewal accessible.",
     "Resolve only enrolled IDs in main. Probe the registered native protocol and send only the encoded origin. Use the browser if unavailable.",

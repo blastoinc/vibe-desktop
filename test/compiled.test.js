@@ -15,7 +15,8 @@ const compiled = {
   'preload-switcher.js': code, 'renderer/switcher.html': '<p>', 'renderer/switcher.js': code, 'renderer/switcher.css': code,
   'main.js': code, 'preload.js': code, 'preload-find.js': code,
   'renderer/shell.html': '<p>', 'renderer/shell.js': code, 'renderer/shell.css': code,
-  'renderer/find.html': '<p>', 'renderer/find.css': code
+  'renderer/find.html': '<p>', 'renderer/find.css': code,
+  ...Object.fromEntries(['geist', 'outfit'].flatMap(name => [['renderer/fonts/' + name + '.woff2', 'wOF2'], ['renderer/fonts/' + name + '-LICENSE.txt', 'license']]))
 }
 const packaged = {
   ...Object.fromEntries(['command-center', 'core', 'vibe', 'pulse', 'bots', 'admin'].map(id => ['assets/repo-icons/' + id + '.svg', 'svg'])),
@@ -63,6 +64,8 @@ const rejected = [
   [{ 'dist-app/main.js.map': '{}' }, /main\.js\.map/],
   [{ 'dist-app/src/main.js': code }, /src\/main\.js/],
   [{ 'dist-app/index.ts': code }, /index\.ts/],
+  [{ 'dist-app/notes.txt': 'x' }, /notes\.txt/],
+  [{ 'dist-app/renderer/fonts/other.ttf': 'x' }, /other\.ttf/],
   [{ 'dist-app/main.js': code + '//# sourceMappingURL=main.js.map' }, /source map reference/],
   [{ 'dist-app/main.js': 'const a = 1\n'.repeat(50) }, /not minified/]
 ]

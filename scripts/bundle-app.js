@@ -19,7 +19,8 @@ esbuild('preload-switcher=src/preload/switcher.js', 'main=src/main/index.js', 'p
 esbuild('switcher=src/renderer/switcher.js', 'switcher=src/renderer/switcher.css',
   'shell=src/renderer/shell.js', 'shell=src/renderer/shell.css',
   'find=src/renderer/find.css',
-  '--platform=browser', '--format=iife', '--outdir=dist-app/renderer')
+  '--platform=browser', '--format=iife', '--external:*.woff2', '--outdir=dist-app/renderer')
+fs.cpSync(path.join(root, 'src/renderer/fonts'), path.join(output, 'renderer/fonts'), { recursive: true })
 for (const name of ['switcher.html', 'shell.html', 'find.html']) {
   fs.copyFileSync(path.join(root, 'src/renderer', name), path.join(output, 'renderer', name))
 }

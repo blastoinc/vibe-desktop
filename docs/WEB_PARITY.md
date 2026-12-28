@@ -8,10 +8,10 @@ Use Command on macOS or Ctrl on Windows and Linux, plus the digit shown. Prefix 
 
 | Key | Link | Web route | Capability and desktop support |
 | --- | --- | --- | --- |
-| 1 | home | `/` | Coding page. Chat, code and voice in `vibe.workspace.v1`. Native editing, spellcheck, find and audio consent |
-| 2 | settings | `/settings` | Web settings. Command or Ctrl plus comma opens desktop preferences |
+| 1 | home | `/` | Coding page. Vibe opens `/vibe/` itself after sign-in and setup. Native editing, spellcheck and find |
+| 2 | settings | `/vibe/settings.html` | Web settings. Command or Ctrl plus comma opens desktop preferences |
 
-`blasto-vibe://project/<id>` opens the Coding page with `?project=<id>`.
+`blasto-vibe://project/<id>` opens `/vibe/?project=<id>`, which also survives sign-in. `blasto-vibe://handoff?title=...&summary=...` opens the Coding page. The web client reads neither value, so Desktop checks them and leaves them out of the address.
 
 Back and forward use the bracket keys with Command or Ctrl. Find uses Command or Ctrl plus F. View also includes reload, force reload, zoom and fullscreen.
 
@@ -20,13 +20,15 @@ Back and forward use the bracket keys with Command or Ctrl. Find uses Command or
 - `window.blastoDesktop.platform` is `desktop`. Handle `#help/docs` and `#help/assistant` on initial load and on `hashchange`. The native Help menu and deep links preserve the active workspace path and query. Choosing the same destination again dispatches another `hashchange` so a dismissed panel can reopen. The workspace supplies the frozen documentation and the Help Assistant powered by Blasto Core.
 
 - Copy buttons work: the main frame of the workspace may write plain text to the clipboard. Reading the clipboard stays refused.
-- Chat streaming uses HTTPS event streams. Voice uses `voice_ws` with microphone approval. Workspace WebSocket handshakes and SSE requests pass through the session header hook. Use WSS on HTTPS pages because Chromium can block insecure WS as mixed content. Desktop keeps web security enabled.
-- Project assets (`project_assets`) use standard file inputs. Downloads use a sanitized suggested name in the native save dialog. Progress and completion notifications use the current desktop language. Click a completed download to reveal its saved path.
-- Password login, TOTP, WebAuthn and passkeys run in the workspace at `/api/auth/login` and `/api/auth/verify`. Passkeys depend on the platform authenticator and the workspace relying party.
-- Register `window.blastoDesktop.onAuthCallback(handler)` before calling `startOAuthFlow('github' | 'cloudflare', 'loopback' | 'protocol')` on the same bridge. The default is loopback. Direct navigation to the bare provider endpoint also starts loopback sign-in. The system browser opens `/api/auth/github` or `/api/auth/cloudflare` with `redirect_uri` and random `state`. The server must support those parameters and return the state with a code or token. The workspace handler must redeem the result and establish its own session.
+- Chat streaming uses HTTPS event streams. `voice_ws` is planned in the Vibe spec, and Desktop is ready for it with microphone approval. Workspace WebSocket handshakes and SSE requests pass through the session header hook. Use WSS on HTTPS pages because Chromium can block insecure WS as mixed content. Desktop keeps web security enabled.
+- Chat attachments and settings imports use standard file inputs. Downloads use a sanitized suggested name in the native save dialog. Progress and completion notifications use the current desktop language. Click a completed download to reveal its saved path.
+- Password login runs in the workspace at `/api/auth/login`. TOTP, WebAuthn and passkeys at `/api/auth/verify` are planned in the Vibe spec. Passkeys will depend on the platform authenticator and the workspace relying party.
+- Register `window.blastoDesktop.onAuthCallback(handler)` before calling `startOAuthFlow('github' | 'cloudflare', 'loopback' | 'protocol')` on the same bridge. The default is loopback. Direct navigation to the bare provider endpoint also starts loopback sign-in. Vibe lists both providers as planned, and the flow stays ready for them. The system browser opens `/api/auth/github` or `/api/auth/cloudflare` with `redirect_uri` and random `state`. The server must support those parameters and return the state with a code or token. The workspace handler must redeem the result and establish its own session.
 - The loopback listener binds only to `127.0.0.1` on an ephemeral port for up to three minutes. The protocol alternative uses `blasto-vibe://auth/callback`. Codes require a matching live flow. Token-only protocol links require explicit confirmation of the workspace host. Prefer short-lived codes since operating systems may log protocol URLs. Desktop keeps pending credentials in memory for up to one minute and sends them only to the active workspace main frame.
-- Desktop negotiates English or Spanish and sets `Accept-Language` on workspace requests. Listen to `onLocaleChanged` or the window event `blasto:locale-change` for `en` or `es`. The preload also updates the document language. Apply the selected catalog in the web app without discarding open drafts.
-- Appearance uses `theme_preference`: `system` (default, follows the OS), `light` (Warm Light) or `dark` (Focused Dark). Desktop caches the preference in `settings.json` before the window opens, applies it to native chrome, and mirrors `blasto.theme_preference` for the workspace. Change it in desktop settings, the View menu or the tray.
+- Desktop negotiates English or Spanish and sets `Accept-Language` on workspace requests. Listen to `onLocaleChanged` or the window event `blasto:locale-change` for `en` or `es`. The preload also saves the language as `vibe.preferred_language`, which the web client reads when a page loads. The web client owns the `lang` of its page, so Desktop leaves that alone and open drafts stay.
+- Appearance uses `theme_preference`: `system` (default, follows the OS), `light` (Warm Light) or `dark` (Focused Dark). Desktop caches the preference in `settings.json` before the window opens, applies it to native chrome, and shares it with the web client through the `blasto_theme_preference` cookie and the `blasto.theme_preference` storage key. The web client reads the cookie before its first paint. A choice made on the web is saved on the desktop too. Change it in desktop settings, the View menu or the tray.
+- Colors, Geist text, Outfit headings and the sign-in card match `website/public/vibe/ui.css` in `blastoinc/vibe`. The fonts ship with the app.
+- The app switcher refreshes when `X-Blasto-Switcher-Revision`, `X-Entitlements-Revision` or `blasto:entitlements-change` reports another revision. The revision is a hash, so a lower value counts too.
 - When a workspace session is available, desktop reads and writes `/api/profile/theme` on that origin only. Core remains the source of truth when the profile responds. Without Core, or if the profile request fails, the local cache stays in effect.
 - `onThemeChanged` and `blasto:theme-change` supply `{ source, preference, dark }` with the selected preference and effective appearance. Bridge subscriptions return unsubscribe functions.
 
@@ -47,4 +49,4 @@ Register a public client in Core with the ID `vibe-desktop`, the app `vibe` and 
 
 ## Verification scope
 
-The route and API mappings follow the supplied web contract. Integration verification requires a deployed workspace with the matching callback and language handlers. Check both providers and transports, session restoration, unsaved edits during language changes, voice permissions, asset transfers and passkeys on each supported platform. Discovery remains optional for older v1 deployments.
+The route and API mappings follow the supplied web contract. Integration verification requires a deployed workspace with the matching callback and language handlers. Check both providers and transports, session restoration, unsaved edits during language changes, uploads and downloads on each supported platform. Discovery remains optional for older v1 deployments.

@@ -22,7 +22,7 @@ header [role=status] { flex: 1 }
   width: 32px; height: 32px; padding: 0; border-radius: 50%;
   background: var(--accent-strong); color: var(--on-accent); font-weight: 600; font-size: 12px;
 }
-.avatar:hover { background: color-mix(in srgb, var(--accent-strong) 88%, var(--ink)); color: var(--on-accent) }
+.avatar:hover { background: var(--accent-hover); color: var(--on-accent) }
 .account-menu {
   position: absolute; top: 40px; right: 0; width: 280px; padding: 8px; border-radius: 14px; z-index: 2;
 }

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const { EventEmitter } = require('node:events')
 const { systemLanguage, acceptLanguage, syncHeaders, workspaceRequest, themePayload } = require('../src/main/sync')
 const { callback, parseAuthCallback, startLoopbackAuth, authentication, callbackPage } = require('../src/main/auth')
-const { canvas, preference, profileTheme } = require('../src/shared/theme')
+const { canvas, preference, themeCookie, cookieTheme, profileTheme } = require('../src/shared/theme')
 const fs = require('node:fs')
 const { sanitizeFilename, downloads } = require('../src/main/downloads')
 const { contextMenu } = require('../src/main/context-menu')
@@ -50,9 +50,10 @@ test('theme payload tracks the effective OS appearance and preference', () => {
 
 test('all web views have deep links', () => {
   assert.deepEqual(Object.values(views), spec.workspace.views)
-  for (const path of spec.workspace.views) assert.equal(deepLink('blasto-vibe://' + (path.slice(1) || 'home')), path)
   const blastospec = JSON.parse(fs.readFileSync('spec/service.blastospec', 'utf8'))
   assert.deepEqual(blastospec.views, spec.workspace.views)
+  assert.deepEqual(blastospec.navigate.map(item => item.link), ['home', 'settings'])
+  for (const { link, route } of blastospec.navigate) assert.equal(deepLink('blasto-vibe://' + link), route)
   for (const path of ['/ideas', '/worksheets', '/vcs', '/projects', '/shared', '/context']) {
     assert.equal(spec.workspace.views.includes(path), false)
     assert.equal(blastospec.views.includes(path), false)
@@ -144,21 +145,21 @@ test('download names, localized notices, reveal and context menu', () => {
 test('Warm Light and Focused Dark tokens, preference sanitization and profile sync', async () => {
   assert.equal(preference('dark'), 'dark')
   assert.equal(preference('purple'), 'system')
-  assert.equal(canvas(false), '#FAF9F5')
-  assert.equal(canvas(true), '#18191B')
+  assert.equal(canvas(false), '#FAF8F5')
+  assert.equal(canvas(true), '#1A1B1E')
   const tokens = fs.readFileSync('src/renderer/tokens.css', 'utf8')
   const pairs = Object.fromEntries([...tokens.matchAll(/--([\w-]+): light-dark\((#\w{6}), (#\w{6})\);/g)]
     .map(([, name, light, dark]) => [name, [light, dark]]))
   for (const [name, light, dark] of [
     ['bg', canvas(false).toLowerCase(), canvas(true).toLowerCase()],
-    ['surface', '#fffefb', '#1f2124'], ['line', '#e5e1d5', '#2b2d31'], ['ink', '#1f1e1d', '#e8e8e6'],
-    ['soft', '#57544d', '#b4b7bb'], ['mute', '#6d6a61', '#92969c'], ['accent', '#d9481c', '#f29a75'],
+    ['surface', '#ffffff', '#222427'], ['surface-subtle', '#f3f0ea', '#222427'], ['surface-raised', '#ffffff', '#2a2d32'],
+    ['hover', '#eae6db', '#2f3237'], ['line', '#e6e1d6', '#2f3237'], ['line2', '#d6d0c2', '#41454b'],
+    ['ink', '#1f1e1b', '#e8e8e6'], ['soft', '#57544d', '#b4b7bb'], ['mute', '#66625a', '#a3a7ad'],
+    ['accent', '#c96442', '#f29a75'], ['accent-strong', '#b04f2e', '#f29a75'], ['accent-hover', '#984225', '#f7ad8d'],
     ['green', '#2f6f43', '#86c795'], ['red', '#b3341c', '#ec8f7f']
   ]) assert.deepEqual(pairs[name], [light, dark], name)
-  for (const [name, light] of [['surface-subtle', '#f3f1e9'], ['bubble', '#efece2'], ['hover', '#e9e6db']]) {
-    assert.equal(pairs[name][0], light, name)
-  }
-  assert.equal(pairs.line2[1], '#3a3d42')
+  const blastospec = JSON.parse(fs.readFileSync('spec/service.blastospec', 'utf8'))
+  assert.deepEqual(pairs.accent, [blastospec.theme.accent.light.toLowerCase(), blastospec.theme.accent.dark.toLowerCase()])
   // System follows the OS unless the user picks an appearance.
   assert.match(tokens, /:root \{\s*color-scheme: light dark;/)
   for (const theme of ['light', 'dark']) assert.ok(tokens.includes(`:root[data-theme="${theme}"] { color-scheme: ${theme} }`))
@@ -188,6 +189,69 @@ test('Warm Light and Focused Dark tokens, preference sanitization and profile sy
   assert.equal(await profileTheme(async () => { throw new Error('offline') }, origin), null)
   const page = callbackPage('en', true, 'dark')
   assert.match(page, /data-theme="dark"/)
-  assert.match(page, /#18191b/)
+  assert.match(page, /light-dark\(#faf8f5,#1a1b1e\)/)
   assert.match(page, /Sign-in received/)
+})
+
+test('Geist and Outfit ship with the app and load only from its files', () => {
+  const tokens = fs.readFileSync('src/renderer/tokens.css', 'utf8')
+  const faces = [...tokens.matchAll(/@font-face \{ font-family: "(\w+)"; src: url\("([^"]+)"\)/g)]
+  assert.deepEqual(faces.map(([, name]) => name), ['Geist', 'Outfit'])
+  for (const [, name, file] of faces) {
+    assert.equal(fs.readFileSync('src/renderer/' + file).toString('ascii', 0, 4), 'wOF2')
+    assert.match(fs.readFileSync('src/renderer/' + file.replace('.woff2', '-LICENSE.txt'), 'utf8'), /SIL OPEN FONT LICENSE/i, name)
+  }
+  assert.match(tokens, /--sans: "Geist"/)
+  assert.match(tokens, /--display: "Outfit"/)
+  assert.doesNotMatch(tokens, /https?:/)
+  for (const name of ['shell', 'switcher', 'find']) {
+    assert.match(fs.readFileSync('src/renderer/' + name + '.html', 'utf8'), /font-src 'self'/, name)
+  }
+})
+
+test('text colors keep WCAG AA contrast in both themes', () => {
+  const pairs = Object.fromEntries([...fs.readFileSync('src/renderer/tokens.css', 'utf8')
+    .matchAll(/--([\w-]+): light-dark\((#\w{6}), (#\w{6})\);/g)].map(([, name, ...values]) => [name, values]))
+  const luminance = hex => {
+    const [r, g, b] = hex.match(/\w\w/g).map(part => parseInt(part, 16) / 255)
+      .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const contrast = (a, b) => {
+    const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y)
+    return (high + 0.05) / (low + 0.05)
+  }
+  for (const mode of [0, 1]) {
+    for (const [text, backgrounds] of Object.entries({
+      ink: ['bg', 'surface', 'surface-raised', 'hover', 'selected'], soft: ['bg', 'surface', 'surface-raised'],
+      mute: ['bg', 'surface', 'surface-raised'], 'accent-strong': ['bg', 'surface'], red: ['bg', 'surface'],
+      'on-accent': ['accent-strong', 'accent-hover']
+    })) {
+      for (const background of backgrounds) {
+        assert.ok(contrast(pairs[text][mode], pairs[background][mode]) >= 4.5, [text, background, mode].join(' '))
+      }
+    }
+  }
+})
+
+test('the web client and desktop share the theme cookie', () => {
+  const hosted = themeCookie('https://vibe.blasto.dev', 'dark')
+  assert.ok(hosted.expirationDate > Date.now() / 1000 + 31000000)
+  assert.deepEqual({ ...hosted, expirationDate: 0 }, {
+    url: 'https://vibe.blasto.dev', name: 'blasto_theme_preference', value: 'dark', path: '/', sameSite: 'lax', secure: true,
+    domain: '.blasto.dev', expirationDate: 0
+  })
+  for (const [own, secure] of [[origin + ':8443', true], ['http://localhost:8787', false], ['https://notblasto.dev', true]]) {
+    const cookie = themeCookie(own, 'light')
+    assert.equal(Object.hasOwn(cookie, 'domain'), false, own)
+    assert.equal(cookie.secure, secure, own)
+  }
+  assert.equal(themeCookie(origin, 'purple').value, 'system')
+  const cookie = { name: 'blasto_theme_preference', value: 'light', domain: 'team.example', hostOnly: true }
+  assert.equal(cookieTheme(cookie, origin), 'light')
+  assert.equal(cookieTheme({ ...cookie, domain: '.blasto.dev', hostOnly: false }, 'https://vibe.blasto.dev'), 'light')
+  for (const [changed, target] of [[{ name: 'session' }, origin], [{ value: 'purple' }, origin], [{}, null],
+    [{}, 'https://other.example'], [{ domain: 'example', hostOnly: true }, origin]]) {
+    assert.equal(cookieTheme({ ...cookie, ...changed }, target), null)
+  }
 })

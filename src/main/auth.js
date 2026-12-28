@@ -9,11 +9,11 @@ function callbackPage(lang, ok, preference = 'system') {
   const title = translator(lang)(ok ? 'authComplete' : 'authInvalid')
   return '<!doctype html><html lang="' + lang + '" data-theme="' + theme + '" data-module="vibe"><head>' +
     '<meta charset="utf-8"><meta name="color-scheme" content="light dark"><style>' +
-    ':root{color-scheme:light dark;--bg:light-dark(#faf9f5,#18191b);--ink:light-dark(#1f1e1d,#e8e8e6);' +
+    ':root{color-scheme:light dark;--bg:light-dark(#faf8f5,#1a1b1e);--ink:light-dark(#1f1e1b,#e8e8e6);' +
     '--dot:' + (ok ? 'light-dark(#2f6f43,#86c795)' : 'light-dark(#b3341c,#ec8f7f)') + '}' +
     ':root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}' +
     'body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);' +
-    'font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}main{padding:24px}' +
+    'font:16px/1.5 Geist,Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}main{padding:24px}' +
     'p{display:flex;align-items:baseline;gap:10px;margin:0}' +
     'p::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--dot)}' +
     '</style></head><body><main><p>' + title + '</p></main></body></html>'

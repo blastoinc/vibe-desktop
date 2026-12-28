@@ -1,29 +1,32 @@
-/* Blasto Vibe product UI: Warm Light and Focused Dark. light-dark() follows color-scheme, so System tracks the OS. */
+/* Warm Light and Focused Dark from website/public/vibe/ui.css in blastoinc/vibe. light-dark() follows color-scheme, so System tracks the OS. */
+@font-face { font-family: "Geist"; src: url("fonts/geist.woff2") format("woff2"); font-weight: 100 900; font-display: swap }
+@font-face { font-family: "Outfit"; src: url("fonts/outfit.woff2") format("woff2"); font-weight: 100 900; font-display: swap }
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#faf9f5, #18191b);
-  --surface: light-dark(#fffefb, #1f2124);
-  --surface-subtle: light-dark(#f3f1e9, #1f2124);
-  --surface-raised: light-dark(#fffefb, #222427);
-  --bubble: light-dark(#efece2, #1f2124);
-  --hover: light-dark(#e9e6db, #2d3034);
-  --selected: light-dark(#e6e2d5, #2d3034);
-  --line: light-dark(#e5e1d5, #2b2d31);
-  --line2: light-dark(#dad5c6, #3a3d42);
+  --bg: light-dark(#faf8f5, #1a1b1e);
+  --surface: light-dark(#ffffff, #222427);
+  --surface-subtle: light-dark(#f3f0ea, #222427);
+  --surface-raised: light-dark(#ffffff, #2a2d32);
+  --hover: light-dark(#eae6db, #2f3237);
+  --selected: light-dark(#e6e1d6, #2f3237);
+  --line: light-dark(#e6e1d6, #2f3237);
+  --line2: light-dark(#d6d0c2, #41454b);
   --line-focus: light-dark(#b9b29d, #6a6e75);
-  --ink: light-dark(#1f1e1d, #e8e8e6);
+  --ink: light-dark(#1f1e1b, #e8e8e6);
   --soft: light-dark(#57544d, #b4b7bb);
-  --mute: light-dark(#6d6a61, #92969c);
-  --accent: light-dark(#d9481c, #f29a75);
+  --mute: light-dark(#66625a, #a3a7ad);
+  --accent: light-dark(#c96442, #f29a75);
   /* Accent for text and labeled buttons. White on the light accent is below 4.5:1. */
-  --accent-strong: light-dark(#c23f17, #f29a75);
+  --accent-strong: light-dark(#b04f2e, #f29a75);
+  --accent-hover: light-dark(#984225, #f7ad8d);
   --on-accent: light-dark(#ffffff, #1c1512);
   --green: light-dark(#2f6f43, #86c795);
   --red: light-dark(#b3341c, #ec8f7f);
-  --scrim: light-dark(rgb(31 30 29 / .32), rgb(0 0 0 / .35));
-  --shadow-composer: 0 1px 2px light-dark(rgb(60 50 30 / .05), transparent), 0 8px 28px light-dark(rgb(60 50 30 / .07), transparent);
+  --scrim: rgb(20 19 18 / .4);
+  --shadow-raised: 0 1px 2px light-dark(rgb(60 50 30 / .05), rgb(0 0 0 / .2)), 0 8px 28px light-dark(rgb(60 50 30 / .07), rgb(0 0 0 / .25));
   --shadow-overlay: 0 20px 60px light-dark(rgb(60 50 30 / .18), rgb(0 0 0 / .5));
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --sans: "Geist", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --display: "Outfit", "Inter Tight", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
 }
 :root[data-theme="light"] { color-scheme: light }

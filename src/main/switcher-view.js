@@ -161,7 +161,7 @@ function switcherView(electron, win, workspace, client, origin, labels, updateMe
     } else if (path === '/api/entitlements/sync') {
       revision(Infinity)
     } else {
-      const value = Number(header('x-entitlements-revision')?.[0])
+      const value = Number((header('x-blasto-switcher-revision') || header('x-entitlements-revision'))?.[0])
       if (Number.isSafeInteger(value) && value >= 0) revision(value)
     }
   })

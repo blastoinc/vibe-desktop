@@ -6,9 +6,11 @@ const icons = ['command-center', 'core', 'vibe', 'pulse', 'bots', 'admin'].map(i
 const COMPILED = ['preload-switcher.js', 'renderer/switcher.js', 'renderer/switcher.css', 'renderer/switcher.html',
   'main.js', 'preload.js', 'preload-find.js',
   'renderer/shell.html', 'renderer/shell.js', 'renderer/shell.css',
-  'renderer/find.html', 'renderer/find.css'].map(name => 'dist-app/' + name)
+  'renderer/find.html', 'renderer/find.css',
+  'renderer/fonts/geist.woff2', 'renderer/fonts/geist-LICENSE.txt',
+  'renderer/fonts/outfit.woff2', 'renderer/fonts/outfit-LICENSE.txt'].map(name => 'dist-app/' + name)
 const PACKAGED = [...COMPILED, ...icons, 'package.json', 'assets/icon-256.png', 'assets/tray-icon.png']
-const ALLOWED = /^(dist-app\/.+\.(js|css|html)|assets\/[^/]+\.png|package\.json|LICENSE)$/
+const ALLOWED = /^(dist-app\/.+\.(js|css|html)|dist-app\/renderer\/fonts\/[\w-]+\.(woff2|txt)|assets\/[^/]+\.png|package\.json|LICENSE)$/
 const SOURCE = /(^|\/)(src|tests?|specs?|scripts|node_modules)\/|\.(tsx?|mts|cts|jsx|py|map)$|\.(test|spec)\.js$/i
 
 // Both readers return a map of slash-separated file names to their contents.
