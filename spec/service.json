@@ -97,6 +97,7 @@
   "startup": {
     "order": ["window with the header and a local outline of the workspace", "shared accounts and the encrypted session", "workspace, or sign-in without a saved account"],
     "outlineLimitMs": 1000,
+    "preconnect": "one connection to the saved workspace origin while the outline loads, only when the workspace is set up and never in recovery",
     "backgroundChecks": {"run": ["app switcher list", "update check"], "after": "the workspace page has loaded", "limitMs": 10000},
     "invariant": "Deep links, Quick launcher and Preferences wait until the accounts are read. Recovery skips the outline."
   },
