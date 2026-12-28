@@ -22,6 +22,8 @@ function switcherView(electron, win, workspace, client, origin, labels, updateMe
     updateMenu()
   })
   const multiple = () => ready && cache.rows().length > 1
+  // Quitting destroys the workspace view while its last requests are still reaching the session.
+  const fromWorkspace = id => !!workspace.webContents && id === workspace.webContents.id
   function layout() {
     const [width, height] = win.getContentSize()
     workspace.setBounds({ x: 0, y: 48, width, height: Math.max(0, height - 48) })
@@ -53,7 +55,7 @@ function switcherView(electron, win, workspace, client, origin, labels, updateMe
   }
   // Token-only workspaces supply their own bearer on same-origin API requests.
   function observe(details, value) {
-    if (signedOut || details.webContentsId !== workspace.webContents.id || !origin() ||
+    if (signedOut || !fromWorkspace(details.webContentsId) || !origin() ||
         details.frame !== workspace.webContents.mainFrame || !trusted(details.url, origin()) ||
         !/^Bearer [!-~]{1,16384}$/i.test(value) || bearer?.value === value) return
     const path = new URL(details.url).pathname
@@ -125,7 +127,7 @@ function switcherView(electron, win, workspace, client, origin, labels, updateMe
     powerMonitor.off('resume', resume)
     ready = false
     page.close()
-    workspace.webContents.close()
+    workspace.webContents?.close()
   })
 
   // Observe removals immediately. Only workspace responses can signal a new cookie session,
@@ -139,7 +141,7 @@ function switcherView(electron, win, workspace, client, origin, labels, updateMe
     clear()
   })
   client.webRequest.onBeforeRequest((details, done) => {
-    if (details.webContentsId === workspace.webContents.id && origin() && trusted(details.url, origin()) &&
+    if (fromWorkspace(details.webContentsId) && origin() && trusted(details.url, origin()) &&
         /^\/(api\/auth\/)?logout\/?$/.test(new URL(details.url).pathname)) {
       clear()
       logout()
@@ -150,7 +152,7 @@ function switcherView(electron, win, workspace, client, origin, labels, updateMe
     if (!origin() || !trusted(url, origin())) return
     const path = new URL(url).pathname
     if (statusCode === 402) return cache.reset(origin(), true)
-    if (webContentsId !== workspace.webContents.id) return
+    if (!fromWorkspace(webContentsId)) return
     if (statusCode === 401 && path.startsWith('/api/')) return cache.reset(origin(), cache.suspended())
     if (statusCode < 200 || statusCode >= 400) return
     const header = name => Object.entries(responseHeaders || {}).find(([key]) => key.toLowerCase() === name)?.[1]
