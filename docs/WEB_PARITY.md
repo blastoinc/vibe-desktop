@@ -15,6 +15,10 @@ Use Command on macOS or Ctrl on Windows and Linux, plus the digit shown. Prefix 
 
 Back and forward use the bracket keys with Command or Ctrl. Find uses Command or Ctrl plus F. View also includes reload, force reload, zoom and fullscreen.
 
+## Start
+
+Desktop shows its window at once, with the header and an outline of the workspace. The outline is part of the app, so it needs no server, account or network. It follows the saved language and theme. Then Desktop reads the shared accounts and the encrypted session, and loads the workspace. Without a saved account it shows sign-in. Links, Quick launcher and Preferences opened during this time wait until the accounts are read. Recovery mode skips the outline.
+
 ## Workspace integration contract
 
 - `window.blastoDesktop.platform` is `desktop`. Handle `#help/docs` and `#help/assistant` on initial load and on `hashchange`. The native Help menu and deep links preserve the active workspace path and query. Choosing the same destination again dispatches another `hashchange` so a dismissed panel can reopen. The workspace supplies the frozen documentation and the Help Assistant powered by Blasto Core.

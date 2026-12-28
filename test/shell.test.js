@@ -57,6 +57,25 @@ test('every shell view shows a title, one short status and only its own controls
   }
 })
 
+test('the outline shows while the app opens and while the workspace loads, in both languages', async () => {
+  for (const [language, messages] of Object.entries(catalogs)) {
+    const { document, nodes, model, changed } = await openShell({ mode: 'opening', language, messages })
+    assert.equal(document.body.hidden, false)
+    assert.equal(document.body.dataset.mode, 'opening')
+    for (const [mode, shown] of [['remote', 'opening'], ['first', 'first']]) {
+      model.mode = mode
+      await changed()
+      assert.equal(document.body.dataset.mode, shown)
+    }
+    assert.equal(nodes.title.textContent, messages.signInTitle)
+  }
+  const html = read('src/renderer/shell.html'), css = read('src/renderer/shell.css')
+  assert.match(html, /<body hidden>/)
+  assert.match(html, /<div id="outline">\s*<span data-text="opening"><\/span>/)
+  assert.match(css, /#outline, \[data-mode="opening"\] :is\(header, main\) \{ display: none \}/)
+  assert.match(css, /\[data-mode="opening"\] #outline \{[^}]*display: grid/)
+})
+
 test('status survives a theme refresh, and system stays the default appearance', async () => {
   const { nodes, document, themes, model, changed } = await openShell({ mode: 'offline', theme: 'purple', theme_preference: undefined })
   assert.equal(document.documentElement.dataset.theme, 'system')
@@ -160,7 +179,8 @@ test('main serves every bridge channel, renders the shell and connects a workspa
     delete process.env.BLASTO_SHARED_ACCOUNTS_PATH
   })
   require('../src/main/index')
-  await settle()
+  // The outline comes first, and sign-in once the accounts are read.
+  for (let i = 0; i < 3; i++) await settle()
 
   for (const file of ['index', 'find', 'switcher']) {
     for (const [, channel] of read('src/preload/' + file + '.js').matchAll(/invoke\('([\w-]+)'/g)) {

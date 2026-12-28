@@ -94,6 +94,11 @@
     "helpAssistant": {"hash": "#help/assistant", "accelerator": "CmdOrCtrl+Shift+H"},
     "invariant": "Change only the active workspace fragment or load the configured workspace root with that fragment. Keep recovery local."
   },
+  "startup": {
+    "order": ["window with the header and a local outline of the workspace", "shared accounts and the encrypted session", "workspace, or sign-in without a saved account"],
+    "outlineLimitMs": 1000,
+    "invariant": "Deep links, Quick launcher and Preferences wait until the accounts are read. Recovery skips the outline."
+  },
   "updates": {
     "provider": "generic",
     "url": "https://downloads.blasto.dev/vibe-desktop",

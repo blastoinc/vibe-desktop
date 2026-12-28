@@ -52,7 +52,8 @@ function render(data) {
   element('safe-title').textContent = messages.safe
   element('launch-title').textContent = messages.launcher
   element('setup-title').textContent = messages.settings
-  document.body.dataset.mode = data.mode
+  // The outline also stays while the workspace loads behind it.
+  document.body.dataset.mode = data.mode === 'remote' ? 'opening' : data.mode
   element('safe').hidden = data.mode !== 'safe'
   element('login').hidden = !signedOut || data.mode === 'safe'
   element('setup').hidden = data.mode !== 'settings'

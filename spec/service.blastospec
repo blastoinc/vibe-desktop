@@ -19,6 +19,7 @@
   "requests": ["GET /api/profile/theme", "PUT /api/profile/theme", "POST /api/auth/qr/create", "GET /api/auth/qr/status", "POST /api/auth/login"],
   "policy": [
     "Apply nativeTheme.themeSource from the cached theme_preference before creating the window so launch does not flash the wrong canvas.",
+    "Show the window with the header and a local outline of the workspace first. After at most one second read the shared accounts and the encrypted session, and then open the workspace, or sign-in without a saved account. Links, Quick launcher and Preferences wait until the accounts are read. Recovery skips the outline.",
     "Keep theme as an additive alias of theme_preference. Default to system and follow the OS appearance.",
     "Expose System, Light and Dark in desktop settings, the View menu and the tray.",
     "Send the Core access token only to the workspace origin. Sync theme_preference through the workspace profile when a session is available. Keep local appearance when Core is absent or the profile request fails.",
@@ -48,7 +49,7 @@
     "src/renderer/find.html", "src/renderer/find.css", "src/preload/find.js",
     "src/shared/locales/en.json", "src/shared/locales/es.json",
     "spec/service.json", "docs/WEB_PARITY.md", "test/state.test.js", "test/parity.test.js", "test/shell.test.js",
-    "test/accounts.test.js", "test/qr.test.js",
+    "test/accounts.test.js", "test/qr.test.js", "test/startup.test.js",
     "test/security.test.js", "test/native.test.js", "test/help.test.js"
   ]
 }
