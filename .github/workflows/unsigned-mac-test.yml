@@ -1,0 +1,46 @@
+# Temporary: builds an ad-hoc signed Mac app to test one fix. Never merge; delete the branch afterwards.
+name: Unsigned Mac test build
+on:
+  push:
+    branches: [claude/unsigned-mac-quit-fix]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run bundle
+      - name: Package without a certificate
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --mac dir --arm64 --x64 -c.mac.identity=null -c.mac.hardenedRuntime=false --publish never
+      - run: node scripts/verify-compiled.js --dir dist-app --asar dist
+      - name: Sign ad hoc and zip
+        run: |
+          mkdir out
+          for app in dist/mac*/*.app; do
+            case "$app" in dist/mac-arm64/*) arch=arm64 ;; *) arch=x64 ;; esac
+            codesign --force --deep --sign - "$app"
+            codesign --verify --deep --strict "$app"
+            ditto -c -k --sequesterRsrc --keepParent "$app" "out/Blasto-Vibe-Desktop-quit-fix-$arch.zip"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Blasto-Vibe-unsigned-mac-arm64
+          path: out/*-arm64.zip
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Blasto-Vibe-unsigned-mac-x64
+          path: out/*-x64.zip
+          if-no-files-found: error
+          retention-days: 7
