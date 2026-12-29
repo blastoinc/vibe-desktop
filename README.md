@@ -10,6 +10,7 @@ Signed-in accounts are stored in the shared Blasto directory so the other Blasto
 
 | Action | macOS | Windows and Linux |
 | --- | --- | --- |
+| New session | ⌘ N | Ctrl N |
 | Quick launcher | ⌘ K | Ctrl K |
 | Documentation | F1 | F1 |
 | Help Assistant | ⌘ Shift H | Ctrl Shift H |

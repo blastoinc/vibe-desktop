@@ -13,6 +13,8 @@ Use Command on macOS or Ctrl on Windows and Linux, plus the digit shown. Prefix 
 
 `blasto-vibe://project/<id>` opens `/vibe/?project=<id>`, which also survives sign-in. `blasto-vibe://handoff?title=...&summary=...` opens the Coding page. The web client reads neither value, so Desktop checks them and leaves them out of the address.
 
+**File > New session** uses Command or Ctrl plus N. It opens `/vibe/#new`, and the web client starts a new session and removes the fragment. On the open Coding page only the fragment changes, so unsent text stays. A web client without this support just shows the Coding page.
+
 Back and forward use the bracket keys with Command or Ctrl. Find uses Command or Ctrl plus F. View also includes reload, force reload, zoom and fullscreen.
 
 ## Start

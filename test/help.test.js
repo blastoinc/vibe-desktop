@@ -4,7 +4,7 @@ const { EventEmitter } = require('node:events')
 const { readFileSync } = require('node:fs')
 const { runInNewContext } = require('node:vm')
 const { menu } = require('../src/main/menu')
-const { deepLink, helpRoutes, sendHelp } = require('../src/main/deep-links')
+const { deepLink, helpRoutes, newSession, sendHelp, sendNewSession } = require('../src/main/deep-links')
 const { translator } = require('../src/shared/i18n')
 const spec = require('../spec/service.json')
 
@@ -68,6 +68,33 @@ test('only exact Help links reach the active workspace preload', () => {
   assert.equal(sendHelp(contents, '/#help/other'), false)
   ipcRenderer.emit('open-help', {}, '#help/other')
   assert.equal(location.hash, '#help/assistant')
+})
+
+test('New session is in the File menu in both languages and changes only the fragment of the Coding page', () => {
+  for (const [language, file, label] of [['en', 'File', 'New session'], ['es', 'Archivo', 'Nueva sesión']]) {
+    let template, started = 0
+    const Menu = { buildFromTemplate: value => value, setApplicationMenu: value => { template = value } }
+    menu({ Menu, t: translator(language), actions: { newSession: () => started++ }, state: { language } })
+    const items = template.flatMap(group => group.submenu).filter(item => item.accelerator === 'CmdOrCtrl+N')
+    assert.deepEqual(items.map(item => item.label), [label])
+    assert.ok(template.find(group => group.label === file).submenu.includes(items[0]))
+    items[0].click()
+    assert.equal(started, 1)
+  }
+  assert.deepEqual([newSession, 'CmdOrCtrl+N'], [spec.newSession.route, spec.newSession.accelerator])
+
+  const location = new URL('https://team.example:8443/vibe/?project=demo')
+  const ipcRenderer = new EventEmitter()
+  runInNewContext(readFileSync('src/preload/index.js', 'utf8'), {
+    require: () => ({ contextBridge: { exposeInMainWorld() {} }, ipcRenderer }), process: { isMainFrame: true }, location, window: {}
+  })
+  const contents = (url, loading = false) => ({ isLoadingMainFrame: () => loading, getURL: () => url, send: channel => ipcRenderer.emit(channel, {}) })
+  assert.equal(sendNewSession(undefined), false)
+  assert.equal(sendNewSession(contents(location.href, true)), false)
+  for (const page of ['/', '/vibe/settings.html', '/vibe/rules.html']) assert.equal(sendNewSession(contents(location.origin + page)), false, page)
+  assert.equal(location.hash, '')
+  assert.equal(sendNewSession(contents(location.href)), true)
+  assert.equal(location.href, 'https://team.example:8443/vibe/?project=demo#new')
 })
 
 test('a language change reaches the web client without changing its page language', () => {

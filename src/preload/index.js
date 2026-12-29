@@ -71,6 +71,7 @@ if (process.isMainFrame && ['https:', 'http:'].includes(location.protocol)) {
       window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL: location.href, newURL: location.href }))
     } else location.hash = hash
   })
+  subscribe('new-session', () => { location.hash = '#new' })
   api.onLocaleChanged(language => {
     // The web client reads this choice when a page loads. It owns the lang of the page, so leave that alone.
     try { localStorage.setItem('vibe.preferred_language', language) } catch {}

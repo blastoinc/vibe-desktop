@@ -19,7 +19,7 @@ function menu({ Menu, t, state, actions, sso = false, multiple = false }) {
   const group = (key, submenu) => ({ label: t(key), submenu })
   const quit = item('quit', 'CmdOrCtrl+Q')
   const template = [
-    group('file', [item('launcher', multiple ? undefined : 'CmdOrCtrl+K'),
+    group('file', [item('newSession', 'CmdOrCtrl+N'), item('launcher', multiple ? undefined : 'CmdOrCtrl+K'),
       ...multiple ? [item('switcher_shortcut_hint', 'CmdOrCtrl+K')] : [],
       item('settings', 'CmdOrCtrl+,'),
       ...sso ? [item('ssoSignIn'), item('ssoSignOut')] : [], role('close'), ...mac ? [] : [quit]]),
