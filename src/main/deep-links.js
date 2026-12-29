@@ -3,10 +3,18 @@ const { parseAuthCallback } = require('./auth')
 const helpRoutes = Object.freeze({ documentation: '/#help/docs', helpAssistant: '/#help/assistant' })
 // Vibe opens /vibe/ itself after sign-in and setup, but drops the query of /.
 const views = { home: '/', webSettings: '/vibe/settings.html' }
+const newSession = '/vibe/#new'
 
 function sendHelp(contents, route) {
   if (!Object.values(helpRoutes).includes(route) || !contents || contents.isLoadingMainFrame()) return false
   contents.send('open-help', route.slice(1))
+  return true
+}
+
+/** Starts a new session in the open Coding page. False on any other page, so the caller loads newSession instead. */
+function sendNewSession(contents) {
+  if (!contents || contents.isLoadingMainFrame() || new URL(contents.getURL()).pathname !== '/vibe/') return false
+  contents.send('new-session')
   return true
 }
 
@@ -44,4 +52,4 @@ function register(app, receive, focus) {
   app.on('second-instance', (_, args) => { focus(); argv(args) })
   argv(process.argv.slice(1))
 }
-module.exports = { views, helpRoutes, sendHelp, deepLink, resource, register }
+module.exports = { views, helpRoutes, newSession, sendHelp, sendNewSession, deepLink, resource, register }

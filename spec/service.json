@@ -94,6 +94,10 @@
     "helpAssistant": {"hash": "#help/assistant", "accelerator": "CmdOrCtrl+Shift+H"},
     "invariant": "Change only the active workspace fragment or load the configured workspace root with that fragment. Keep recovery local."
   },
+  "newSession": {
+    "route": "/vibe/#new", "accelerator": "CmdOrCtrl+N",
+    "invariant": "On the open Coding page change only the fragment, so unsent text stays. From any other page load the route on the configured workspace."
+  },
   "startup": {
     "order": ["window with the header and a local outline of the workspace", "shared accounts and the encrypted session", "workspace, or sign-in without a saved account"],
     "outlineLimitMs": 1000,

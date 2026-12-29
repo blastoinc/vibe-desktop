@@ -40,6 +40,7 @@
     "Accept blasto-vibe:// links for home, settings, project, handoff, help/docs and help/assistant. Reject ideas, worksheets, vcs, projects, shared, context and worksheet links.",
     "Open project links and the launcher at /vibe/?project=<id>. The account page at / drops its query. Remember recent projects from that query. The launcher accepts a project ID only.",
     "Accept Pulse handoff links with a title and summary and open the Coding page. The web client reads neither value, so do not put them in the address.",
+    "File, New session (CmdOrCtrl+N) starts a new session from any workspace page. The Coding page handles the keys itself. On that page, the menu item changes only the fragment to #new. From other pages it loads /vibe/#new.",
     "Do not show Idea Generator in the File menu or the tray. Keep Help on F1 and CmdOrCtrl+Shift+H."
   ],
   "files": [

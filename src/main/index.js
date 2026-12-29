@@ -5,7 +5,7 @@ const { pathToFileURL } = require('node:url')
 const { copies, preferences, workspace, normalizeBlastoUrl, trusted, guard } = require('./security')
 const { createStore, createVault, startup } = require('./store')
 const { createSharedAccounts } = require('./shared-accounts')
-const { register, resource, deepLink, views, helpRoutes, sendHelp } = require('./deep-links')
+const { register, resource, deepLink, views, helpRoutes, newSession, sendHelp, sendNewSession } = require('./deep-links')
 const { discover } = require('./discovery')
 const { folder } = require('./folder')
 const { notify } = require('./notifications')
@@ -370,6 +370,7 @@ function receive(url) {
 const actions = {
   open: focus, quit: () => app.quit(), update: () => checkUpdates(true),
   ...Object.fromEntries(Object.entries({ ...views, ...helpRoutes }).map(([key, route]) => [key, () => visit(route)])),
+  newSession: () => sendNewSession(active()) ? focus() : visit(newSession),
   find: () => find.open(),
   reload: () => contents.reload(),
   forceReload: () => contents.reloadIgnoringCache(),
