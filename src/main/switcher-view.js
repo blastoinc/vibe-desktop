@@ -35,7 +35,7 @@ function switcherView(electron, win, workspace, client, origin, labels, updateMe
       expanded = false
       layout()
     }
-    page.send('apps', { ...labels(), suspended: cache.suspended(),
+    page.send('apps', { ...labels(),
       apps: cache.rows().map(({ id, name, icon_key }) => ({ id, name, icon_key })) })
     if (accounts) page.send('accounts', { ...labels(), ...accounts.state() })
   }
@@ -45,12 +45,12 @@ function switcherView(electron, win, workspace, client, origin, labels, updateMe
   function clear() {
     signedOut = true
     bearer = null
-    cache.reset(origin(), cache.suspended())
+    cache.reset(origin())
   }
   function authenticate(credential, now = true) {
     signedOut = false
     bearer = credential
-    cache.reset(origin(), cache.suspended())
+    cache.reset(origin())
     if (now) refresh()
   }
   // Token-only workspaces supply their own bearer on same-origin API requests.
@@ -151,9 +151,8 @@ function switcherView(electron, win, workspace, client, origin, labels, updateMe
   client.webRequest.onCompleted(({ url, statusCode, responseHeaders, webContentsId }) => {
     if (!origin() || !trusted(url, origin())) return
     const path = new URL(url).pathname
-    if (statusCode === 402) return cache.reset(origin(), true)
     if (!fromWorkspace(webContentsId)) return
-    if (statusCode === 401 && path.startsWith('/api/')) return cache.reset(origin(), cache.suspended())
+    if (statusCode === 401 && path.startsWith('/api/')) return cache.reset(origin())
     if (statusCode < 200 || statusCode >= 400) return
     const header = name => Object.entries(responseHeaders || {}).find(([key]) => key.toLowerCase() === name)?.[1]
     const login = /^\/api\/auth\/(login|verify|sso\/callback|github\/callback|cloudflare\/callback)$/.test(path)
@@ -170,7 +169,7 @@ function switcherView(electron, win, workspace, client, origin, labels, updateMe
   function revision(value) {
     if (!signedOut) cache.revisionChanged(value)
   }
-  return { render, refresh, clear, authenticate, observe, multiple, jump, revision, suspended: cache.suspended }
+  return { render, refresh, clear, authenticate, observe, multiple, jump, revision }
 }
 
 module.exports = { switcherView }

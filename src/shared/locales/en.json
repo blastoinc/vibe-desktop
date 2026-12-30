@@ -12,7 +12,6 @@
   "switcher_opening_web": "Opening in browser...",
   "switcher_close": "Close app switcher",
   "confirmWorkspace": "Connect to {{host}} as your Blasto Vibe workspace?",
-  "licenseSuspended": "License suspended. Renew your license in the workspace.",
   "file": "File",
   "edit": "Edit",
   "view": "View",

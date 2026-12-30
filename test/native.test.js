@@ -78,6 +78,14 @@ test('updates skip recovery and require restart consent', async () => {
   assert.equal(installs, 1)
 })
 
+test('every installation sends the same update ID, starting with the first check', async () => {
+  let sent
+  const updater = Object.assign(new EventEmitter(), { async checkForUpdates() { sent = this.requestHeaders } })
+  await updates(updater, {}, translator('en'), () => true)()
+  // electron-updater writes these over the random ID that it makes up.
+  assert.deepEqual(sent, { 'x-user-staging-id': '00000000-0000-0000-0000-000000000000' })
+})
+
 test('the automatic update check does not silence one that the person started', async () => {
   const messages = []
   const updater = Object.assign(new EventEmitter(), { checkForUpdates: async () => {} })

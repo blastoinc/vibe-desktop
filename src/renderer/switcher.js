@@ -130,13 +130,13 @@ bridge.onApps(model => {
   document.documentElement.lang = model.language
   document.documentElement.dataset.theme = ['system', 'light', 'dark'].includes(model.preference)
     ? model.preference : model.dark ? 'dark' : 'light'
-  const key = JSON.stringify([model.apps, model.language, model.suspended])
+  const key = JSON.stringify([model.apps, model.language])
   if (key === lastModel) return
   lastModel = key
   dismiss()
   apps = model.apps
   messages = model.messages
-  notice.textContent = model.suspended ? messages.licenseSuspended : ''
+  notice.textContent = ''
   const multiple = apps.length > 1
   trigger = document.createElement(multiple ? 'button' : 'div')
   trigger.className = 'pill'

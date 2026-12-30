@@ -11,7 +11,7 @@
     "Require api_version 1 and a Vibe switcher with a nonnegative integer revision. Preserve unique entitled rows in response order.",
     "Treat the revision as a hash of the app list, not a counter. Refresh once for every value that differs from the current one, higher or lower.",
     "Keep the payload only in main memory for the active workspace and account. Drop on session changes, logout or denial. Network and server failures may reuse the current session payload.",
-    "HTTP 402 collapses the switcher and blocks handoff pending successful entitlement verification. Keep host renewal accessible.",
+    "Every Blasto app is free. Show each app that the workspace lists, and ignore the retired Blasto Admin row that an older workspace may send. Treat HTTP 402 from an older workspace like any other refusal.",
     "Resolve only enrolled IDs in main. Probe the registered native protocol and send only the encoded origin. Use the browser if unavailable.",
     "Accept blasto-vibe://open?origin= on startup, open-url or second-instance. Confirm and discover a new workspace before binding. HTTP requires BLASTO_LOCAL_MODE=true and localhost or 127.0.0.1.",
     "Resolve other blasto-vibe:// links only to the Coding page, workspace settings, a project on the Coding page, Pulse handoff on the Coding page, or Help. Do not open /ideas, /worksheets, /vcs, /projects, /shared or /context.",

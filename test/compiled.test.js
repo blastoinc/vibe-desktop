@@ -19,7 +19,7 @@ const compiled = {
   ...Object.fromEntries(['geist', 'outfit'].flatMap(name => [['renderer/fonts/' + name + '.woff2', 'wOF2'], ['renderer/fonts/' + name + '-LICENSE.txt', 'license']]))
 }
 const packaged = {
-  ...Object.fromEntries(['command-center', 'core', 'vibe', 'pulse', 'bots', 'admin'].map(id => ['assets/repo-icons/' + id + '.svg', 'svg'])),
+  ...Object.fromEntries(['command-center', 'core', 'vibe', 'pulse', 'bots'].map(id => ['assets/repo-icons/' + id + '.svg', 'svg'])),
   ...Object.fromEntries(Object.entries(compiled).map(([name, content]) => ['dist-app/' + name, content])),
   'package.json': '{"main":"dist-app/main.js"}', 'assets/icon-256.png': 'png', 'assets/tray-icon.png': 'png'
 }

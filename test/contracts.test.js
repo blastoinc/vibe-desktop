@@ -95,7 +95,7 @@ test('v5 contract, builder targets, provider, protocol and CI', () => {
   assert.equal(config.productName, 'Blasto Vibe Desktop')
   assert.deepEqual(config.protocols[0].schemes, ['blasto-vibe'])
   assert.equal(config.mac.hardenedRuntime, true)
-  assert.deepEqual(config.publish, { provider: 'generic', url: spec.updates.url })
+  assert.deepEqual(config.publish, { provider: spec.updates.provider, owner: spec.updates.owner, repo: spec.updates.repo })
   for (const [platform, targets] of Object.entries({ mac: ['dmg', 'zip'], win: ['nsis'], linux: ['AppImage', 'deb'] })) {
     assert.deepEqual(config[platform].target.map(item => item.target), targets)
     for (const item of config[platform].target) assert.deepEqual(item.arch, platform === 'mac' ? ['arm64', 'x64'] : ['x64'])
@@ -141,7 +141,7 @@ test('packaged icons are Blasto Vibe assets wired through electron-builder', () 
   assert.equal(config.linux.icon, 'build/icon.png')
   assert.equal(config.mac.hardenedRuntime, true)
   const vibe = fs.readFileSync('assets/repo-icons/vibe.svg', 'utf8')
-  for (const name of ['command-center', 'core', 'pulse', 'bots', 'admin']) {
+  for (const name of ['command-center', 'core', 'pulse', 'bots']) {
     assert.notEqual(vibe, fs.readFileSync('assets/repo-icons/' + name + '.svg', 'utf8'))
   }
   assert.match(read('assets/icon.svg'), /M85 255h66l47-113/)
