@@ -18,56 +18,51 @@ Review the hardened runtime entitlements in build/entitlements.mac.plist before 
 
 ## Create the internal release
 
-GitHub Releases in this private repository are the internal record of what was built. Customers cannot open them.
-
 Use the [Draft release workflow](#create-the-draft) for anything customers will download, because only it signs the checksums of every file. A tag can still create a draft for internal use, which **Publish download** refuses.
 
 For tag drafts, set RELEASE_TOKEN to a repository-scoped token with contents write permission. A pushed tag matching the package version, for example `v1.0.0`, always signs every platform and fails if any signing secret or variable is missing. With RELEASE_TOKEN, the same run then creates a draft release after every platform builds, signs and verifies. Without the token, a signed tag still uploads Actions artifacts and does not create a draft.
 
-Verify all architectures, installers, signatures, blockmaps and generated latest metadata in the draft. Check the Linux files against `SHA256SUMS` and `SHA256SUMS.asc`, and check every uploaded file against `Blasto-Vibe-Desktop-<version>-SHA256SUMS.txt`. Check installation, deep links, recovery and upgrade from the preceding signed version in release validation infrastructure. Publish the complete draft manually. To rebuild a tag, delete its draft first.
+Verify all architectures, installers, signatures, blockmaps and generated latest metadata in the draft. Check the Linux files against `SHA256SUMS` and `SHA256SUMS.asc`, and check every uploaded file against `Blasto-Vibe-Desktop-<version>-SHA256SUMS.txt`. Check installation, deep links, recovery and upgrade from the preceding signed version in release validation infrastructure. Keep the draft unpublished. To rebuild a tag, delete its draft first.
 
 ## Distribute the signed installers
 
-This repository is private, so customers cannot open its GitHub Releases. Keep those releases as the internal record of what was built, signed and approved. Never put a GitHub token in a public link or in the app.
+The published GitHub Release is the download. Nothing is copied to another host.
 
-Customers download from a public Cloudflare R2 bucket. [blasto.dev/download](https://blasto.dev/download/) links to it.
-
-| Part | Value |
+| Part | Address |
 | --- | --- |
-| Bucket | `blasto-downloads`, used only for public files |
-| Address | `https://downloads.blasto.dev`, connected as the bucket's custom domain |
-| Current version | `/vibe-desktop/latest/` with `Blasto-Vibe-Desktop-mac-arm64.dmg`, `Blasto-Vibe-Desktop-mac-x64.dmg`, `Blasto-Vibe-Desktop-windows-x64.exe`, `Blasto-Vibe-Desktop-linux-x64.AppImage`, `Blasto-Vibe-Desktop-linux-x64.deb` |
-| Every version | `/vibe-desktop/v1.0.0/Blasto-Vibe-Desktop-1.0.0-arm64.dmg` and so on, with `SHA256SUMS` and the signatures |
-| Updates | `/vibe-desktop/latest.yml`, `latest-mac.yml` and `latest-linux.yml`. Installed apps read them. |
+| Current version | `https://github.com/blastoinc/vibe-desktop/releases/latest/download/` followed by `Blasto-Vibe-Desktop-mac-arm64.dmg`, `Blasto-Vibe-Desktop-mac-x64.dmg`, `Blasto-Vibe-Desktop-windows-x64.exe`, `Blasto-Vibe-Desktop-linux-x64.AppImage` or `Blasto-Vibe-Desktop-linux-x64.deb` |
+| Every version | `https://github.com/blastoinc/vibe-desktop/releases/download/v1.0.0/Blasto-Vibe-Desktop-1.0.0-arm64.dmg` and so on, with `SHA256SUMS` and the signatures |
+| Updates | `latest.yml`, `latest-mac.yml` and `latest-linux.yml` in the latest release. Installed apps read them. |
 
-The names under `latest/` stay the same for every version, so a new version needs no website change. Never rename them.
+Every release also holds its packages under the names without a version. [blasto.dev/download](https://blasto.dev/download/) links to them, so a new version needs no website change. Never rename them.
 
-### Set up once
-
-Create an R2 account token with **Object Read & Write** for the `blasto-downloads` bucket only. Store its two values in this repository as the secrets `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`. The Linux signing secrets must be set too.
+These links work only while this repository is public. Never put a GitHub token in a public link or in the app.
 
 ### Create the draft
 
 1. Run **Actions > Desktop release** on `main`. Every platform must finish signed.
-2. Run **Actions > Draft release** on `main` with the number at the end of that run's address. It checks the Linux signatures, writes and signs `SHA256SUMS` for every file, and saves a draft release. It refuses unsigned runs and versions that already have a release.
-3. Install and test the packages from the draft, then publish the draft in GitHub. This is the approval.
+2. Run **Actions > Draft release** on `main` with the number at the end of that run's address. It checks the Linux signatures, writes and signs `SHA256SUMS` for every file, and saves a draft release. It also adds a copy of each package under the name of its [download link](#distribute-the-signed-installers), so the signature covers the copies. It refuses unsigned runs and versions that already have a release.
+3. Install and test the packages from the draft. Then run **Publish download**. Do not publish the draft by hand, because that workflow checks it first.
 
 ### Publish a version
 
 Run **Actions > Publish download** on `main` and enter the version, such as `1.0.0`. The workflow:
 
-1. Downloads the files of the published release. It refuses a draft.
-2. Checks the signature of `SHA256SUMS` against `LINUX_GPG_FINGERPRINT` and every file against `SHA256SUMS`.
-3. Uploads the version to its own folder. A published version is never replaced with other files.
-4. Points the names under `latest/` to this version.
-5. Uploads `latest*.yml` last. This is the step that offers the update to installed apps. Then it checks that the public address serves the files.
+1. Stops with a message while the repository is private. Nothing changes.
+2. Checks the signature of `SHA256SUMS` against `LINUX_GPG_FINGERPRINT`, every file against `SHA256SUMS`, the copies for the download links and the update files.
+3. Publishes the draft and marks it as the latest release. This creates the version tag on the commit that was built. This is the step that offers the update to installed apps.
+4. Downloads from the public links without signing in and compares the result with the release.
 
-To go back, run the workflow again with the earlier version. Installed apps never downgrade, so correct a faulty release with a higher version. To withdraw a version, go back first, then delete its folder and purge it from the Cloudflare cache.
+A draft that was signed without the copies is refused, because adding a file would need a new signature. Release a new version instead. Never change the files of a signed release.
 
-Installed apps keep the update address they were built with. Never change `publish.url` in `electron-builder.yml`.
+To go back, run the workflow again with the earlier version. It becomes the latest release again. Installed apps never downgrade, so correct a faulty release with a higher version. To withdraw a version, go back first, then delete its release.
+
+Installed apps keep the address of this repository. Never rename or move it.
 
 ## Updates
 
-Packaged clients use electron-updater and the provider configuration generated from electron-builder.yml. That address must be readable by clients without embedded access tokens. Stable releases are checked from Help and once after each start, when the workspace page has loaded or after ten seconds. Downloads prompt before restart. Recovery suppresses updates. Linux self-update is restricted to AppImage. Upgrade deb installations through package management.
+Packaged clients use electron-updater and the GitHub provider in electron-builder.yml. They check for a stable release once after each start, when the workspace page has loaded or after ten seconds. People can also choose **Check for updates** in the Help menu. Downloads prompt before restart. Recovery suppresses updates. Linux self-update is restricted to AppImage. Upgrade deb installations through package management.
+
+It asks github.com for the latest release of this repository and contacts GitHub's download servers only. There are no staged rollouts. `electron-updater` would send a random ID of the installation with each request, so src/main/updater.js replaces it with the same fixed value for everyone. The library still writes its random ID to a file on the computer, but never sends it.
 
 For a faulty release, stop distribution and publish a corrected higher version. Preserve settings compatibility because automatic downgrades are disabled.

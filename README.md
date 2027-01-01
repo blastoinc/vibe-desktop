@@ -1,6 +1,8 @@
 # Blasto Vibe Desktop
 
-Blasto Inc’s Electron client for [Blasto Vibe](https://github.com/blastoinc/vibe) runs on macOS, Windows and Linux. Customers download published versions from [blasto.dev/download](https://blasto.dev/download/). [GitHub Releases](https://github.com/blastoinc/vibe-desktop/releases) is an internal record. See [how installers are distributed](docs/DESKTOP_RELEASE.md#distribute-the-signed-installers).
+Blasto Inc’s Electron client for [Blasto Vibe](https://github.com/blastoinc/vibe) runs on macOS, Windows and Linux. Download it from [blasto.dev/download](https://blasto.dev/download/) or the [latest GitHub Release](https://github.com/blastoinc/vibe-desktop/releases/latest). See [how installers are distributed](docs/DESKTOP_RELEASE.md#distribute-the-signed-installers). To look for a new version at any time, choose **Check for updates** in the Help menu.
+
+Blasto Vibe Desktop is free, with no license key, plan or limit. AI providers and hosting companies may still charge you for what your workspace uses.
 
 ## Connect
 

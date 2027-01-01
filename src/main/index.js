@@ -328,15 +328,15 @@ function addAccount() {
 
 async function bindWorkspace(target) {
   focus()
-  if (state().recovery || switcher.suspended()) return
+  if (state().recovery) return
   if (state().configured && target === origin()) {
     if (!active() && mode !== 'remote') visit('/')
     return
   }
   const ticket = generation
-  if (!await confirm('confirmWorkspace', target) || ticket !== generation || switcher.suspended()) return
+  if (!await confirm('confirmWorkspace', target) || ticket !== generation) return
   const result = await discover(target)
-  if (ticket !== generation || switcher.suspended()) return
+  if (ticket !== generation) return
   if (!result.online) return ssoMessage('failed')
   connect(target, '/')
 }

@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { parseArgs } = require('node:util')
 
-const icons = ['command-center', 'core', 'vibe', 'pulse', 'bots', 'admin'].map(id => 'assets/repo-icons/' + id + '.svg')
+const icons = ['command-center', 'core', 'vibe', 'pulse', 'bots'].map(id => 'assets/repo-icons/' + id + '.svg')
 const COMPILED = ['preload-switcher.js', 'renderer/switcher.js', 'renderer/switcher.css', 'renderer/switcher.html',
   'main.js', 'preload.js', 'preload-find.js',
   'renderer/shell.html', 'renderer/shell.js', 'renderer/shell.css',

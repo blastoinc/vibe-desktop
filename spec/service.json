@@ -106,12 +106,14 @@
     "invariant": "Deep links, Quick launcher and Preferences wait until the accounts are read. Recovery skips the outline."
   },
   "updates": {
-    "provider": "generic",
-    "url": "https://downloads.blasto.dev/vibe-desktop",
+    "provider": "github",
+    "owner": "blastoinc",
+    "repo": "vibe-desktop",
+    "requestId": "x-user-staging-id is the same constant for every installation",
     "invariant": "Stable packaged releases only. Require explicit restart approval. Disable in recovery."
   },
   "distribution": {
-    "downloads": {"address": "https://downloads.blasto.dev/vibe-desktop/", "source": "published GitHub Release, signature and checksums verified", "versions": "v<version>/ is immutable", "latest": ["latest/Blasto-Vibe-Desktop-mac-arm64.dmg", "latest/Blasto-Vibe-Desktop-mac-x64.dmg", "latest/Blasto-Vibe-Desktop-windows-x64.exe", "latest/Blasto-Vibe-Desktop-linux-x64.AppImage", "latest/Blasto-Vibe-Desktop-linux-x64.deb"], "rule": "blasto.dev links to the names under latest/. Never rename them."},
+    "downloads": {"address": "https://github.com/blastoinc/vibe-desktop/releases/latest/download/", "source": "The latest published GitHub Release. The repository has to be public.", "versions": "https://github.com/blastoinc/vibe-desktop/releases/download/v<version>/. Files of a signed release never change.", "latest": ["Blasto-Vibe-Desktop-mac-arm64.dmg", "Blasto-Vibe-Desktop-mac-x64.dmg", "Blasto-Vibe-Desktop-windows-x64.exe", "Blasto-Vibe-Desktop-linux-x64.AppImage", "Blasto-Vibe-Desktop-linux-x64.deb"], "checksums": ["SHA256SUMS", "SHA256SUMS.asc"], "rule": "Every release holds signed copies of its packages under these names, because blasto.dev links to them. Never rename them."},
     "entry": "dist-app/main.js",
     "contents": ["dist-app/**/*", "assets/*.png", "assets/repo-icons/*.svg", "LICENSE", "package.json"],
     "invariant": "Customer packages contain only compiled, minified output. Never ship source, source maps, tests, specs, scripts or node_modules."

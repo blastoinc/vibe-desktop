@@ -4,7 +4,7 @@ const { parse } = require('./security')
 
 const brands = new Map([
   ['command-center', 'Command Center'], ['core', 'Blasto Core'], ['vibe', 'Blasto Vibe'],
-  ['pulse', 'Blasto Pulse'], ['bots', 'Blasto Bots'], ['admin', 'Blasto Admin']
+  ['pulse', 'Blasto Pulse'], ['bots', 'Blasto Bots']
 ])
 
 function appOrigin(value, local = process.env.BLASTO_LOCAL_MODE === 'true') {
@@ -27,7 +27,7 @@ function openOrigin(link) {
 
 function validApp(row) {
   if (!row || !brands.has(row.id) || Object.keys(row).length !== 6) return false
-  const scheme = ['admin', 'core'].includes(row.id) ? null : 'blasto-' + row.id + '://'
+  const scheme = row.id === 'core' ? null : 'blasto-' + row.id + '://'
   return row.name === brands.get(row.id) && row.icon_key === row.id && row.uri_scheme === scheme &&
     typeof row.sso_handoff === 'boolean' && !!appOrigin(row.web_url)
 }
@@ -36,9 +36,10 @@ function parseSwitcher(data) {
   const s = data?.switcher
   if (data?.api_version !== '1' || s?.current_app !== 'vibe' || Object.keys(s).length !== 3 ||
       !Number.isSafeInteger(s.revision) || s.revision < 0 || !Array.isArray(s.entitled_apps)) return null
-  const rows = s.entitled_apps
+  // Older workspaces still list Blasto Admin, which no longer exists.
+  const rows = s.entitled_apps.filter(row => row?.id !== 'admin')
   if (rows.length > brands.size || !rows.every(validApp) || new Set(rows.map(row => row.id)).size !== rows.length) return null
-  return s
+  return { ...s, entitled_apps: rows }
 }
 
 async function probe(scheme, app, platform = process.platform, run = execFile) {
@@ -74,7 +75,6 @@ async function requestSwitcher(origin, request, signal) {
       method: 'GET', credentials: 'include', redirect: 'manual', cache: 'no-store',
       signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]), headers: { Accept: 'application/json' }
     })
-    if (response.status === 402) return { suspended: true }
     if (response.status >= 500) throw new Error('Unavailable')
     if ([404, 405].includes(response.status)) continue
     if (response.status !== 200) return {}
@@ -88,13 +88,12 @@ async function requestSwitcher(origin, request, signal) {
 // One active workspace session. Session boundaries invalidate outstanding requests and probes.
 function entitlements(request, changed, now = Date.now) {
   let controller, signalled = null
-  let scope, payload, epoch = 0, last = -Infinity, suspended = false, pending
-  function reset(next = null, blocked = false) {
+  let scope, payload, epoch = 0, last = -Infinity, pending
+  function reset(next = null) {
     controller?.abort()
     signalled = null
     epoch++
     scope = next
-    suspended = blocked
     pending = payload = null
     last = -Infinity
     changed()
@@ -108,8 +107,6 @@ function entitlements(request, changed, now = Date.now) {
     controller = new AbortController()
     pending = requestSwitcher(origin, request, controller.signal).then(result => {
       if (ticket !== epoch) return
-      if (result.suspended) return reset(origin, true)
-      if (result.payload) suspended = false
       payload = result.payload
       changed()
     }).catch(() => {}).finally(() => {
@@ -122,11 +119,10 @@ function entitlements(request, changed, now = Date.now) {
     revisionChanged(value) {
       // The revision is a hash of the app list, so any other value means that the list changed.
       if (!scope || value === signalled || value === payload?.revision) return
-      reset(scope, suspended)
+      reset(scope)
       if (Number.isSafeInteger(value)) signalled = value
       return refresh(scope)
     },
-    suspended: () => suspended,
     rows: () => payload?.entitled_apps || [],
     async launch(id, installed, open) {
       const ticket = epoch

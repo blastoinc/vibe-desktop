@@ -55,6 +55,8 @@ linux:
       arch: [x64]
     - target: deb
       arch: [x64]
+# Installed apps keep the update address they were built with. Never rename the repository.
 publish:
-  provider: generic
-  url: https://downloads.blasto.dev/vibe-desktop
+  provider: github
+  owner: blastoinc
+  repo: vibe-desktop

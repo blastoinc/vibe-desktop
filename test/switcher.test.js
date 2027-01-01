@@ -22,6 +22,9 @@ const noop = () => {}
 test('only the exact switcher v1 shape, brand identities and unique ordered rows are accepted', () => {
   const rows = [pulse, core, vibe]
   assert.deepEqual(parseSwitcher({ ...data(rows), other: true }).entitled_apps, rows)
+  // An older workspace still lists Blasto Admin. The other apps have to stay.
+  const admin = { ...core, id: 'admin', name: 'Blasto Admin', icon_key: 'admin' }
+  assert.deepEqual(parseSwitcher(data([pulse, admin, vibe])).entitled_apps, [pulse, vibe])
   for (const invalid of [null, {}, { ...data(), api_version: 1 }, data([pulse, pulse]),
     data([], -1), data([], 1.25), { ...data(), switcher: { ...data().switcher, current_app: 'bots' } },
     { ...data(), switcher: { ...data().switcher, extra: 1 } }]) assert.equal(parseSwitcher(invalid), null)
@@ -110,7 +113,7 @@ test('authenticated fallback, throttled focus, network cache, revision and sessi
   assert.deepEqual(cache.rows(), [])
 })
 
-test('denial, suspension and late responses never permit stale handoffs', async () => {
+test('denial and late responses never permit stale handoffs', async () => {
   for (const status of [401, 402, 403]) {
     let response = reply(200, data())
     const cache = entitlements(() => response, noop)
@@ -118,7 +121,6 @@ test('denial, suspension and late responses never permit stale handoffs', async 
     response = reply(status)
     assert.equal(await cache.launch('pulse', () => true, assert.fail), false)
     assert.deepEqual(cache.rows(), [])
-    assert.equal(cache.suspended(), status === 402)
     response = reply(500)
     await cache.refresh(origin)
     assert.deepEqual(cache.rows(), [])
@@ -196,7 +198,7 @@ test('all localized switcher labels and original assets exist', () => {
   assert.deepEqual(Object.keys(catalogs.es).filter(key => key.startsWith('switcher_')), keys)
   for (const key of keys) for (const catalog of Object.values(catalogs)) assert.ok(catalog[key].trim())
   assert.equal(catalogs.es.switcher_error, 'No se pudieron cargar las aplicaciones. Inténtelo de nuevo.')
-  for (const name of ['command-center', 'core', 'vibe', 'pulse', 'bots', 'admin']) {
+  for (const name of ['command-center', 'core', 'vibe', 'pulse', 'bots']) {
     assert.match(readFileSync('assets/repo-icons/' + name + '.svg', 'utf8'), /^<svg/)
   }
   assert.match(readFileSync('src/renderer/switcher.html', 'utf8'), /img-src 'self'/)
@@ -266,7 +268,7 @@ test('menu and quick jump wrap, filter, trap Tab and restore focus without reloa
   assert.equal(panel, null)
 })
 
-test('isolated header accepts only its own frame and active IDs, drops account data on logout and 402', async () => {
+test('isolated header accepts only its own frame and active IDs, drops account data on logout', async () => {
   const { switcherView } = require('../src/main/switcher-view')
   let ipc, model, completed, before, signedOut = false, fetches = 0
   const opened = []
@@ -313,10 +315,9 @@ test('isolated header accepts only its own frame and active IDs, drops account d
     assert.equal(fetches > count, refreshes, name + ' ' + value)
     await view.refresh()
   }
+  // An older workspace can still answer like this. It is an ordinary error, so the apps stay.
   completed({ ...details, url: origin + '/api/projects', statusCode: 402 })
-  assert.ok(model.suspended)
-  assert.deepEqual(model.apps, [])
-  assert.equal(await ipc(event, 'core'), false)
+  assert.equal(model.apps.length, 3)
 
   // Quitting destroys the workspace view before its last requests finish.
   delete workspace.webContents
